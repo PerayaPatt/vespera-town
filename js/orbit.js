@@ -1,0 +1,148 @@
+// The town seen from outside: drag to turn it, scroll or pinch to zoom.
+// When nobody touches anything for a while, it glides back to the first view.
+import * as THREE from 'three';
+import { clamp, lerp, smoothstep } from './util.js';
+import { TOWN, terrainHeight } from './layout.js';
+
+const REST = 60;                       // seconds without input before the first view comes back
+const BACK = 4;                        // seconds it takes to get there
+const NEAREST = 60, FARTHEST = 340;    // metres from the middle of the town
+const STEEPEST = 1.4;                  // how far the view can tilt, in radians
+
+// Height of the hills, houses and trees for every few metres. It is widened and smoothed,
+// so the camera glides over things instead of through them.
+function buildSkyline(town, plants) {
+  const CELL = 6, X = -372, Z = -432, W = 126, D = 126, wide = 3;
+  let tops = new Float32Array(W * D);
+  const raise = (x0, x1, z0, z1, y) => {
+    for (let j = Math.max(0, Math.floor((z0 - Z) / CELL)); j <= Math.min(D - 1, Math.floor((z1 - Z) / CELL)); j++) {
+      for (let i = Math.max(0, Math.floor((x0 - X) / CELL)); i <= Math.min(W - 1, Math.floor((x1 - X) / CELL)); i++) tops[j * W + i] = Math.max(tops[j * W + i], y);
+    }
+  };
+  for (let x = X; x < X + W * CELL; x += 3) for (let z = Z; z < Z + D * CELL; z += 3) raise(x, x, z, z, terrainHeight(x, z));
+  const p = town.attributes.position.array;
+  for (let i = 0; i < p.length; i += 9) {
+    raise(Math.min(p[i], p[i + 3], p[i + 6]), Math.max(p[i], p[i + 3], p[i + 6]), Math.min(p[i + 2], p[i + 5], p[i + 8]), Math.max(p[i + 2], p[i + 5], p[i + 8]), Math.max(p[i + 1], p[i + 4], p[i + 7]));
+  }
+  const m = new THREE.Matrix4(), box = new THREE.Box3();
+  for (const mesh of plants.children) {
+    mesh.geometry.computeBoundingBox();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      box.copy(mesh.geometry.boundingBox).applyMatrix4(m);
+      raise(box.min.x, box.max.x, box.min.z, box.max.z, box.max.y);
+    }
+  }
+  const around = (join, end) => {
+    const old = tops;
+    tops = old.map((_, k) => {
+      const i = k % W, j = (k / W) | 0;
+      let v = 0, n = 0;
+      for (let b = Math.max(0, j - wide); b <= Math.min(D - 1, j + wide); b++) for (let a = Math.max(0, i - wide); a <= Math.min(W - 1, i + wide); a++) { v = join(v, old[b * W + a]); n++; }
+      return end(v, n);
+    });
+  };
+  around(Math.max, (v) => v);
+  around((v, y) => v + y, (v, n) => v / n);
+  return (x, z) => {
+    const u = clamp((x - X) / CELL - 0.5, 0, W - 1.001), v = clamp((z - Z) / CELL - 0.5, 0, D - 1.001), i = u | 0, j = v | 0, k = j * W + i;
+    return lerp(lerp(tops[k], tops[k + 1], u - i), lerp(tops[k + W], tops[k + W + 1], u - i), v - j);
+  };
+}
+
+// calm: the visitor prefers less motion. active(): is this view on screen now?
+export function buildOrbit(camera, view, town, plants, calm, active) {
+  const skyline = buildSkyline(town, plants);
+  const middle = new THREE.Vector3(), spot = new THREE.Vector3(), fingers = new Map();
+  let mode = 'first';                       // 'first', 'free' or 'back'
+  let pose = {}, goal = {}, start = {};     // turn and tilt in radians, far in metres
+  let way = 0, touched = 0;
+
+  const poseOf = ({ x, y, z }) => {
+    const dx = x - middle.x, dy = y - middle.y, dz = z - middle.z, far = Math.hypot(dx, dy, dz);
+    return { turn: Math.atan2(dx, dz), tilt: Math.asin(dy / far), far };
+  };
+  const setMode = (next) => {
+    mode = next;
+    document.body.classList.toggle('exploring', mode !== 'first');
+  };
+  // Take over from wherever the camera is now.
+  const grab = () => {
+    setMode('free');
+    pose = poseOf(camera.position);
+    goal = { ...pose };
+  };
+  // Distant views stay higher up, so that the hills do not hide the town.
+  const aim = (turn, tilt, zoom) => {
+    goal.turn += turn;
+    goal.far = clamp(goal.far * zoom, NEAREST, FARTHEST);
+    goal.tilt = clamp(goal.tilt + tilt, lerp(-0.05, 0.25, smoothstep(170, 270, goal.far)), STEEPEST);
+  };
+
+  // Any input anywhere on the page counts as interest.
+  for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input']) addEventListener(type, () => { touched = performance.now(); }, { passive: true });
+
+  view.addEventListener('wheel', (e) => {
+    if (!active()) return;
+    if (mode !== 'free') grab();
+    aim(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : e.ctrlKey ? 8 : 1), -150, 150) * 0.0014));
+  }, { passive: true });
+  view.addEventListener('pointerdown', (e) => {
+    if (!active()) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Over roofs and hills the camera is lifted: go on from the height that is seen, so a drag works at once.
+    if (mode === 'free') goal.tilt = Math.max(goal.tilt, poseOf(camera.position).tilt);
+    try { view.setPointerCapture(e.pointerId); } catch { /* optional */ }
+  });
+  const spread = () => {
+    const [a, b] = fingers.values();
+    return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
+  };
+  view.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f || !active()) return;
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, two = fingers.size > 1, before = two && spread();
+    if (mode !== 'free') {
+      if (Math.hypot(dx, dy) < 5) return;       // a click, not a drag
+      grab();
+    }
+    f.x = e.clientX; f.y = e.clientY;
+    aim((-dx * 0.005) / fingers.size, (dy * 0.004) / fingers.size, two ? before / spread() : 1);
+  });
+  for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, (e) => fingers.delete(e.pointerId));
+
+  return {
+    // Glide back to the first view.
+    back() {
+      if (mode !== 'free') return;
+      setMode('back');
+      start = { ...pose };
+      way = calm ? 1 : 0;
+    },
+    // Show the first view at once.
+    reset() {
+      fingers.clear();
+      setMode('first');
+    },
+    update(time, dt) {
+      // First view: drift slowly over the bay.
+      const tall = camera.aspect < 1, a = 0.27 + Math.sin(time * 0.05) * 0.2, r = tall ? 200 : 158;
+      middle.set(TOWN.x + 6, tall ? 14 : 23, TOWN.z);
+      const first = poseOf(spot.set(TOWN.x + Math.sin(a) * r, 17, TOWN.z + Math.cos(a) * r));
+      if (mode === 'free' && performance.now() - touched > REST * 1000) this.back();
+      if (mode === 'free') {
+        const ease = calm ? 1 : 1 - Math.exp(-dt * 9);
+        for (const k in pose) pose[k] += (goal[k] - pose[k]) * ease;
+      } else {
+        way = Math.min(1, way + dt / BACK);
+        const t = mode === 'back' ? smoothstep(0, 1, way) : 1;
+        start.turn = first.turn + Math.atan2(Math.sin(start.turn - first.turn), Math.cos(start.turn - first.turn));   // the short way round
+        for (const k in first) pose[k] = t < 1 ? lerp(start[k], first[k], t) : first[k];
+        if (mode === 'back' && t === 1) setMode('first');
+      }
+      const flat = Math.cos(pose.tilt) * pose.far, x = middle.x + Math.sin(pose.turn) * flat, z = middle.z + Math.cos(pose.turn) * flat;
+      camera.position.set(x, Math.max(middle.y + Math.sin(pose.tilt) * pose.far, skyline(x, z) + 4), z);
+      camera.lookAt(middle);
+    },
+  };
+}

@@ -14,7 +14,9 @@ body{background:#1a3474;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-se
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #world{position:fixed;inset:0;background:linear-gradient(#1a3474,#5f86bc 62%,#17386a 62%)}
-#view{display:block;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity .9s}
+#view{display:block;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity .9s;cursor:grab}
+#view:active{cursor:grabbing}
+.walking #view{cursor:auto}
 .ready #view{opacity:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
@@ -24,10 +26,20 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <div id="world"><canvas id="view" aria-label="A 3D seaside town you can walk through"></canvas></div>
 
 <style>
-#intro{position:fixed;left:max(5vw,20px);top:max(6vh,24px);max-width:min(430px,calc(100vw - 40px));text-shadow:0 1px 14px #0a1536b0}
+#intro{position:fixed;left:max(5vw,20px);top:max(6vh,24px);max-width:min(430px,calc(100vw - 40px));text-shadow:0 1px 14px #0a1536b0;pointer-events:none}
+.ready #intro{animation:show 1.2s}
+.exploring #intro{left:16px;top:14px;animation:aside .6s}
+.exploring #intro>:not(#start){display:none}
+@keyframes show{from{opacity:0}}
+@keyframes aside{from{opacity:0}}
 #intro h1{font:400 clamp(40px,7vw,68px)/1.02 Marcellus,Georgia,serif;margin:0 0 10px}
 #intro p{margin:0 0 20px;font-size:17px;max-width:34ch}
-#start{min-height:52px;padding:0 28px;border-radius:26px;background:var(--sun);color:#2b1a08;font-weight:600;font-size:18px;visibility:hidden}
+#start{min-height:52px;padding:0 28px;border-radius:26px;background:var(--sun);color:#2b1a08;font-weight:600;font-size:18px;visibility:hidden;pointer-events:auto}
+.exploring #start{min-height:44px;padding:0 20px;font-size:16px}
+#intro #tip{margin:14px 0 0;font-size:15px;visibility:hidden}
+.ready #intro #tip{visibility:visible}
+#tip .touch{display:none}
+@media (pointer:coarse){#tip .mouse{display:none}#tip .touch{display:inline}}
 #start:hover{background:#ffd48f}
 .ready #start{visibility:visible}
 #status{font-size:15px}
@@ -38,6 +50,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
   <p>A small harbour town on a hillside by the sea. Climb the stairs to the square, or cross the bay and look back from the hill.</p>
   <button id="start" type="button">Walk into town</button>
   <div id="status" role="status">Building the town…</div>
+  <p id="tip"><span class="mouse">Or drag to turn the town, and scroll to zoom.</span><span class="touch">Or drag to turn the town, and pinch to zoom.</span></p>
 </section>
 
 <style>
@@ -52,7 +65,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #back{position:fixed;right:16px;top:14px;height:44px;padding:0 18px 0 14px;border-radius:22px;background:var(--panel);display:none;align-items:center;gap:8px;font-weight:500}
 #back:hover{background:#26345f}
 #back svg{width:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.walking #back{display:flex}
+.walking #back,.exploring #back{display:flex}
 .locked #back{opacity:.62}
 @media (max-width:1200px){#hint{top:216px}}
 #dot{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#ffffffb0;opacity:0;pointer-events:none}

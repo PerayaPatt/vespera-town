@@ -130,12 +130,19 @@ export function buildSky(scene, small) {
     dome.position.copy(camera.position);
     clouds.position.x = Math.sin(time * 0.004) * 60;
   };
-  // Take the sky and the haze away while the map picture is taken from above.
-  const hide = (on) => {
+  // Even light from everywhere for the map picture: no sun, no shadows, no sky and no haze.
+  // Call setHour() afterwards to get the light of the day back.
+  const plain = (on) => {
     dome.visible = clouds.visible = !on;
     scene.fog.density = sea.material.uniforms.fogDensity.value = on ? 0 : haze;
+    if (!on) return;
+    setHour(12);
+    sun.intensity = 0;
+    hemi.color.set('#ffffff');
+    hemi.groundColor.set('#8f8f8f');
+    hemi.intensity = 3.4;
   };
-  return { setHour, update, hide, sun };
+  return { setHour, update, plain, sun };
 }
 
 function buildSea(now, sunDir, moonDir, fog) {
@@ -238,8 +245,10 @@ function buildSea(now, sunDir, moonDir, fog) {
         vec3 c = mix(body, sky, fresnel);
         c += lights.rgb * uNight * (0.12 + fresnel) * 0.55;
         float day = 1.0 - uNight;
-        c += sunColor * pow(max(dot(r, normalize(sunDir)), 0.0), 220.0) * 1.6 * day * step(0.0, sunDir.y);
-        c += vec3(0.7, 0.8, 1.0) * pow(max(dot(r, moonDir), 0.0), 160.0) * 0.55 * uNight;
+        // Seen from high above, the glitter of the sun and the moon would be one bright patch.
+        float glitter = 1.0 - 0.9 * smoothstep(0.3, 0.7, -view.y) * smoothstep(60.0, 160.0, dist);
+        c += sunColor * pow(max(dot(r, normalize(sunDir)), 0.0), 220.0) * 1.6 * glitter * day * step(0.0, sunDir.y);
+        c += vec3(0.7, 0.8, 1.0) * pow(max(dot(r, moonDir), 0.0), 160.0) * 0.55 * glitter * uNight;
 
         float edge = vDeep + 0.35 * sin(p.x * 0.55 + p.y * 0.4 + w * 0.8) + 0.2 * sin(p.x * 1.7 - p.y * 1.3 + w);
         float foam = smoothstep(0.75, 0.45, edge) * 0.8 + smoothstep(0.16, 0.0, abs(edge - 1.35)) * 0.15;

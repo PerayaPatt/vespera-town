@@ -7,6 +7,7 @@ import { buildTown, buildTrail } from './town.js';
 import { buildTerrain, buildPlants, buildBoats, buildBirds } from './nature.js';
 import { buildSky } from './sky.js';
 import { buildMap } from './map.js';
+import { buildOrbit } from './orbit.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -30,7 +31,7 @@ const solid = (geometry) => {
   scene.add(mesh);
   return mesh;
 };
-solid(buildTown());
+const town = solid(buildTown());
 const plants = buildPlants(material, touch);      // also lays the mountain trail, so the ground is drawn after it
 solid(buildTerrain());
 solid(buildTrail());
@@ -82,6 +83,7 @@ function goTo(name) {
 }
 function startWalking() {
   state.walking = true;
+  orbit.reset();
   document.body.classList.add('walking');
   state.eye = walkHeight(state.x, state.z) + EYE;
 }
@@ -92,10 +94,12 @@ function leaveTown() {
   keys.clear();
   stick.x = stick.z = move.x = move.z = 0;
   if (document.pointerLockElement) document.exitPointerLock();
+  orbit.reset();
   document.body.classList.remove('walking');
   $('places').hidden = true;
   $('start').textContent = 'Keep walking';
 }
+const firstView = () => (state.walking ? leaveTown() : orbit.back());
 
 // ---------- Walking ----------
 // A step is allowed when the ground ahead is dry, not blocked and not a cliff.
@@ -133,6 +137,7 @@ function walk(dt) {
 
 // ---------- Input ----------
 const view = $('view');
+const orbit = buildOrbit(camera, view, town.geometry, plants, calm, () => !state.walking);
 const look = (dx, dy, k) => {
   state.yaw -= dx * k;
   state.pitch = clamp(state.pitch - dy * k, -1.4, 1.4);
@@ -152,14 +157,15 @@ function openMap() {
   $('map').addEventListener('close', () => { if (wasLocked) lockPointer(); }, { once: true });
 }
 addEventListener('keydown', (e) => {
-  if (!state.walking || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyB' && !map.isOpen) return firstView();
+  if (!state.walking) return;
   if (e.code === 'KeyM' && !e.repeat) return map.isOpen ? map.close() : openMap();
   if (map.isOpen) return;
   if (e.target.id === 'hour' && e.code.startsWith('Arrow')) return;
   if (/^(Arrow|Key[WASD]$)/.test(e.code)) e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyF' && !e.repeat) setAuto(!state.auto);
-  if (e.code === 'KeyB') leaveTown();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -168,8 +174,8 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); if (state.walking) s
 
 const pointers = new Map();
 view.addEventListener('pointerdown', (e) => {
-  if (!state.walking || isLocked()) return;
   $('places').hidden = true;
+  if (!state.walking || isLocked()) return;
   const useStick = e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && ![...pointers.values()].some((p) => p.stick);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick: useStick, moved: 0 });
   try { view.setPointerCapture(e.pointerId); } catch { /* optional */ }
@@ -216,7 +222,7 @@ $('places').addEventListener('click', (e) => {
   $('places').hidden = true;
 });
 $('mini').addEventListener('click', openMap);
-$('back').addEventListener('click', leaveTown);
+$('back').addEventListener('click', firstView);
 $('start').addEventListener('click', () => { startWalking(); lockPointer(); });
 
 // ---------- Loop ----------
@@ -241,12 +247,7 @@ function step(dt) {
     camera.position.set(state.x, state.eye, state.z);
     camera.rotation.set(state.pitch, state.yaw, 0);
     map.update(state);
-  } else {
-    // Opening shot: drift slowly over the bay.
-    const a = 0.27 + Math.sin(state.time * 0.05) * 0.2, r = camera.aspect < 1 ? 200 : 158;
-    camera.position.set(TOWN.x + Math.sin(a) * r, 17, TOWN.z + Math.cos(a) * r);
-    camera.lookAt(TOWN.x + 6, camera.aspect < 1 ? 14 : 23, TOWN.z);
-  }
+  } else orbit.update(state.time, dt);
   if (state.auto) setHour(state.hour + dt * 0.12);
   uniforms.uTime.value = state.time;
   boats.update(state.time);
@@ -273,20 +274,19 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 
-// The map shows the town on a clear morning. begin() starts at the real hour again.
-const { hour } = state;
-setHour(11);
-sky.hide(true);
+// The map has no time of day: it is drawn without sun, shadows and sky. begin() brings them back.
+sky.plain(true);
 birds.mesh.visible = false;
 const map = buildMap(renderer, scene, PLACES, goTo);
-sky.hide(false);
+sky.plain(false);
 birds.mesh.visible = true;
-state.hour = hour;
 
 function begin() {
   resize();
   setHour(state.hour);
+  renderer.shadowMap.needsUpdate = true;
   setAuto(state.auto);
+  step(0);
   document.body.classList.add('ready');
   last = performance.now();
   requestAnimationFrame(loop);

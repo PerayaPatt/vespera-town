@@ -15,6 +15,7 @@ Built with [Three.js](https://threejs.org). Everything is static: no build step 
 | Let time pass | Play button or F | Play button |
 | Full map, click a place to go there | M or click the small map | Tap the small map |
 | Back to the first view | "First view" button or B | "First view" button |
+| Turn and zoom the whole town, before you walk in | Drag, mouse wheel | Drag, pinch |
 
 ## Run it on your computer
 
@@ -39,12 +40,14 @@ Then open http://localhost:8000. An internet connection is needed, because Three
 | `js/sky.js` | Sky, sun, moon, clouds and sea |
 | `js/lights.js` | Night lighting |
 | `js/map.js` | Small map and full map |
+| `js/orbit.js` | First view, turning and zooming the whole town |
 | `js/util.js` | Random numbers, noise and the mesh builder |
 
 ## Easy things to change
 
 - Starting time: `hour` in `state`, in `js/main.js`
 - How high a step the visitor can climb: `STEP` (in metres), in `js/main.js`
+- How long the town waits before it goes back to the first view: `REST` (in seconds), in `js/orbit.js`
 - Streets: the `lane(...)` lines in `js/layout.js`
 - Squares: the `square(...)` lines in `js/layout.js`
 - House, roof and shutter colours: the lists at the top of `js/town.js`

@@ -18,7 +18,6 @@ function takePicture(renderer, scene) {
   camera.lookAt(camera.position.x, 0, camera.position.z);
   renderer.setPixelRatio(1);
   renderer.setSize(LAND.w * SCALE, LAND.d * SCALE, false);
-  renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   const picture = document.createElement('canvas');
   picture.width = LAND.w * SCALE;
