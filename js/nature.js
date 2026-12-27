@@ -267,10 +267,10 @@ export function buildPlants(material, small) {
   shoreRocks(5000, -440, -138, -130, 40);
   const old = [lists.cypress, lists.pine, lists.olive, lists.bush].flat();
   countryside(520, -440, -200, -150, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
-  // Some rocks at both ends of the beach.
-  for (const [cx, cz] of BEACH_ENDS) for (let i = 0; i < 40; i++) {
-    const x = cx + R.range(-10, 10), z = cz + R.range(-10, 12), y = terrainHeight(x, z);
-    if (y > -1.2 && y < 2.2) put('rock', x, z, R.range(0.6, 2.2), { y: y - 0.2, tint: R.range(0.75, 1.1) });
+  // Rocks at both ends of the beach: few and small on the sand, more and larger toward the cliff.
+  for (const [a, b] of BEACH_ENDS) for (let i = 0; i < 16; i++) {
+    const t = R.next() ** 0.7, x = lerp(a[0], b[0], t) + R.range(-4, 4), z = lerp(a[1], b[1], t) + R.range(-4, 4), y = terrainHeight(x, z);
+    if (y > -1 && y < 2.2) put('rock', x, z, R.range(0.4, 0.8) + t * 1.1, { y: y - 0.15, tint: R.range(0.75, 1.1) });
   }
   R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
