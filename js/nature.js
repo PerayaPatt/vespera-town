@@ -264,9 +264,9 @@ export function buildPlants(material, small) {
   const stays = (x, z) => terrainHeight(x, z) > 2.3 && !sandAt(x, z) && Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 9;
   lists.rock = lists.rock.filter((t) => t.x > -138);
   for (const kind in lists) lists[kind] = lists[kind].filter((t) => t.x > -138 || stays(t.x, t.z));
-  shoreRocks(3400, -345, -138, -130, 40);
+  shoreRocks(5000, -440, -138, -130, 40);
   const old = [lists.cypress, lists.pine, lists.olive, lists.bush].flat();
-  countryside(260, -335, -190, -130, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
+  countryside(520, -440, -190, -150, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
   R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {

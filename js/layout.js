@@ -61,9 +61,10 @@ const EAST_SIDE = [[243, 25], [255, 17], [257, 4], [268, -3], [281, -3], [291, -
 const COVES = [[303, -46, 15], [382, -90, 18]];        // x, z, size: here the cliffs give way to a beach
 // The west coast up to the inlet at [-138, -67]: far headlands and bays, a sandy beach and the slim point with the
 // lighthouse. See layWestSide().
-const WEST_SIDE = [[-1100, -110], [-1010, -92], [-935, -88], [-875, -70], [-830, -58], [-790, -70], [-745, -74], [-706, -58], [-676, -50], [-650, -60], [-622, -68], [-590, -58], [-566, -46], [-540, -48], [-520, -62], [-496, -66], [-476, -56], [-455, -52], [-432, -62], [-414, -72], [-392, -76], [-372, -88], [-346, -93], [-322, -92], [-311, -84], [-304, -73], [-297, -63],
-  [-287, -62], [-272, -60], [-255, -57], [-240, -52], [-227, -46], [-217, -39], [-207, -33], [-200, -28], [-198, -18], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
-const BEACH = [[-294, -56], [-272, -53], [-253, -50], [-237, -45], [-224, -39], [-213, -32], [-201, -24], [-196, -29], [-198, -41], [-207, -53], [-220, -64], [-235, -73], [-252, -79], [-270, -83], [-287, -81]];
+const WEST_SIDE = [[-1100, -110], [-1010, -92], [-935, -88], [-875, -70], [-830, -58], [-790, -70], [-745, -74], [-706, -58], [-676, -50], [-650, -60], [-622, -68], [-590, -58], [-566, -46], [-540, -48], [-520, -62], [-496, -66], [-476, -56], [-455, -52], [-432, -62],
+  [-421, -69], [-411, -74], [-398, -79], [-383, -84], [-367, -88], [-350, -88], [-334, -84], [-319, -77], [-304, -69], [-289, -64], [-273, -61], [-257, -58], [-243, -54], [-230, -50], [-218, -45], [-208, -38], [-201, -30], [-198, -20], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
+const BEACH = [[-417, -62], [-400, -68], [-385, -73], [-367, -77], [-350, -77], [-335, -73], [-320, -66], [-303, -58], [-274, -50], [-256, -47], [-240, -43], [-226, -38], [-213, -31], [-203, -23], [-196, -27],
+  [-199, -34], [-204, -41], [-212, -51], [-221, -61], [-231, -72], [-242, -82], [-256, -91], [-271, -97], [-287, -102], [-303, -109], [-319, -112], [-333, -109], [-347, -104], [-361, -103], [-376, -96], [-391, -89], [-405, -81], [-417, -73]];
 let shore = SHORE, beach = [];
 
 const bump = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s));
@@ -73,7 +74,7 @@ export function landDistance(x, z) {
   return polygonDepth(shore, x, z) + wobble(x, z) * smoothstep(100, 128, Math.abs(x)) * 0.5 * (1 - 0.8 * sandAt(x, z, 12));
 }
 // 1 on the beach, 0 more than "soft" metres away from it.
-export const sandAt = (x, z, soft = 3) => smoothstep(-soft, 0, polygonDepth(beach, x, z));
+export const sandAt = (x, z, soft = 3) => smoothstep(-soft, 0, polygonDepth(beach, x, z) + noise(x * 0.07, z * 0.07 + 20) * 3);
 
 // ---------- Hills ----------
 // The hill of the town: a high western headland, a ravine down to the harbour and a lower eastern ridge.
@@ -367,7 +368,7 @@ export function layEastSide() {
 // It is laid at the same time as the east side, for the same reason.
 export function layWestSide() {
   const more = [];
-  for (let x = -254, step = 4; x > -1010; x -= step, step *= 1.05) if (GRID.xs.every((v) => Math.abs(v - x) > 1.5)) more.push(x);
+  for (let x = -254, step = 4; x > -1010; x -= step, step *= x > -420 ? 1.01 : 1.08) if (GRID.xs.every((v) => Math.abs(v - x) > 1.5)) more.push(x);
   refine(more, []);
   const { xs, zs, h } = GRID;
   shore = [...WEST_SIDE, ...shore.slice(shore.findIndex((p) => p[0] === -138))];
@@ -384,8 +385,8 @@ export function layWestSide() {
     let y;
     if (inland < 0) y = Math.max(-11, Math.max(inland, -4) * 0.32 + Math.min(0, inland + 4) * lerp(0.32, 0.12, smoothstep(40, 10, behind)));
     else {
-      // Sand rises slowly from the water. The hill begins behind it, with an easy slope.
-      const sand = 2.5 * (1 - Math.exp(-inland / 14)) * smoothstep(12, 2, behind);
+      // Sand rises slowly from the water to low dunes. The hill begins behind them, with an easy slope.
+      const sand = (2.6 + 0.5 * noise(x * 0.07, z * 0.07) + behind * 0.04) * (1 - Math.exp(-inland / 14)) * smoothstep(42, 18, behind);
       y = levelled(x, z, Math.max(sand, wildHeight(x, z, Math.min(inland, behind * lerp(0.45, 1, smoothstep(10, 45, behind))))));
     }
     h[k] = lerp(h[k], y, part);

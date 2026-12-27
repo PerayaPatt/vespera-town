@@ -92,10 +92,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .arrow{position:absolute;width:26px;height:26px;margin:-13px;fill:var(--sun);stroke:#14203f;stroke-width:3;stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 #here{left:50%;top:78px;width:20px;height:20px;margin:-10px}
 #mini kbd,#shut kbd{font:inherit;font-size:12px;padding:2px 7px;margin-left:6px;border-radius:6px;background:#ffffff2b}
-#map{--side:max(929px,min(calc(100vw - 20px),calc((100dvh - 20px)*1.465)));position:fixed;inset:0;margin:auto;width:min(var(--side),calc(100vw - 20px));height:min(calc(var(--side)/1.465),calc(100dvh - 20px));max-width:none;max-height:none;padding:0;border:0;border-radius:22px;overflow:hidden;color:var(--ink);background:#2b6f9c}
+#map{--side:max(1000px,min(calc(100vw - 20px),calc((100dvh - 20px)*1.663)));position:fixed;inset:0;margin:auto;width:min(var(--side),calc(100vw - 20px));height:min(calc(var(--side)/1.663),calc(100dvh - 20px));max-width:none;max-height:none;padding:0;border:0;border-radius:22px;overflow:hidden;color:var(--ink);background:#2b6f9c}
 #map:focus-visible,#roll:focus-visible{outline:0}
 #roll{height:100%;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
-#sheet{position:relative;width:var(--side);aspect-ratio:1.465}
+#sheet{position:relative;width:var(--side);aspect-ratio:1.663}
 #map::backdrop{background:#0a1536b8}
 #full{display:block;width:100%;height:100%}
 #map h2{position:absolute;left:4%;bottom:3%;margin:0;font:400 clamp(20px,5vmin,38px)/1.1 Marcellus,Georgia,serif;text-shadow:0 1px 10px #0a1536}
@@ -109,7 +109,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #shut{position:absolute;right:12px;top:12px;height:44px;padding:0 18px;border-radius:22px;background:var(--panel);font-weight:500}
 #shut:hover{background:#26345f}
 @media (max-width:700px),(max-height:560px){#hint{top:172px}#mini{width:116px;line-height:30px}#here{top:58px}}
-@media (max-width:1100px),(max-height:759px){#pins span{padding:1px 7px;font-size:12px;line-height:18px;top:-10px;margin-left:5px}#pins .left span{padding:1px 7px;margin-right:5px}#pins button::before{left:-5px;top:-5px;width:10px;height:10px;border-width:2px}}
+@media (max-width:1248px),(max-height:759px){#pins span{padding:1px 7px;font-size:12px;line-height:18px;top:-10px;margin-left:5px}#pins .left span{padding:1px 7px;margin-right:5px}#pins button::before{left:-5px;top:-5px;width:10px;height:10px;border-width:2px}}
 @media (pointer:coarse){#mini kbd,#shut kbd{display:none}}
 </style>
 <button id="mini" type="button"><canvas id="near" aria-hidden="true"></canvas><i aria-hidden="true">N</i><svg id="here" class="arrow" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-9 7 8 0 4.4-7 8z"/></svg>Full map<kbd>M</kbd></button>
