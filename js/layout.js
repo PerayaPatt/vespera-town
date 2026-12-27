@@ -457,8 +457,8 @@ export function layKnolls() {
 GRID.cut = new Set();                                  // grid points that the trail has changed
 export function layTrail() {
   const options = { country: true, trail: true, ground: terrainHeight, y1: SUMMIT.y };
-  lane('mountain trail', 1.6, [[-38.7, -212.5], [-44, -228], [-52, -245], [-54, -266], [-34, -284], [-4, -296], [20, -308], [22, -326], [2, -340], [-22, -352], [-26, -370], [-8, -384], [SUMMIT.x, SUMMIT.z]], options);
-  lane('trail to the top road', 1.6, [[81.7, -109.4], [84.5, -120], [84.5, -136], [83, -156], [89, -180], [91, -206], [90, -230], [102, -248], [114, -266], [110, -292], [92, -312], [84, -334], [98, -356], [100, -378], [80, -396], [56, -402], [SUMMIT.x, SUMMIT.z]], options);
+  lane('mountain trail', 1.6, [[-38.7, -212.5], [-44, -228], [-60, -242], [-73, -261], [-77, -284], [-67, -304], [-45, -318], [-20, -328], [8, -334], [17, -343], [4, -351], [-20, -357], [-28, -372], [-10, -386], [SUMMIT.x, SUMMIT.z]], options);
+  lane('trail to the top road', 1.6, [[81.7, -109.4], [84.5, -120], [84.5, -136], [83, -156], [87, -177], [78, -196], [73, -216], [67, -238], [70, -260], [80, -278], [95, -293], [96, -309], [84, -321], [84, -336], [98, -356], [100, -378], [80, -396], [56, -402], [SUMMIT.x, SUMMIT.z]], options);
   // The big cells of the mountain get extra rows, so the trail can be cut into them.
   const more = [];
   for (let z = -264; z > NORTH; z -= 2) more.push(z);

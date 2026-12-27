@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layBackSlope, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
+import { GRID, NORTH, LANES, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, laneAt, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layBackSlope, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
 
 let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -248,6 +248,7 @@ export function buildPlants(material, small) {
 
   // The east side of the lookout hill, the west coast and the mountain trail come last.
   // Plants on the trail make way, and so do firs that would hide the town from its viewpoint.
+  // Along the trail only a narrow gap opens here and there, so the town shows between the trees.
   const changeLand = (...changes) => {         // the plants go up and down with the ground
     const all = Object.values(lists).flat();
     for (const t of all) t.y -= terrainHeight(t.x, t.z);
@@ -291,9 +292,16 @@ export function buildPlants(material, small) {
   R = numbers;
   changeLand(layBackSlope);
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
+  const gaps = LANES.filter((p) => p.trail).flatMap((p) => Array.from({ length: Math.floor(p.length / 18) }, (_, i) => laneAt(p, 18 * i + 12)));
+  const inGap = (t) => t.z < -188 && gaps.some((g) => {
+    const wx = TOWN.x - g.x, wz = TOWN.z - g.z, w = Math.hypot(wx, wz), dx = t.x - g.x, dz = t.z - g.z;
+    const on = (dx * wx + dz * wz) / w, off = Math.abs(dx * wz - dz * wx) / w;      // along and beside the line of sight
+    return on > 0 && on < 70 && off < 2 + 0.12 * on && t.y + 6.3 * t.size > lerp(g.y + 1.7, 25, on / w);
+  });
   const inTheWay = (kind, t) => {
     const dx = t.x - SUMMIT.x, dz = t.z - SUMMIT.z, d = Math.hypot(dx, dz), wide = kind === 'fir' ? 2.1 * t.size : 1.4;
     if (d < SUMMIT.r + 1 + wide || nearLanes(t.x, t.z).some((p) => p.path.trail && p.d < p.path.half + wide)) return true;
+    if (['fir', 'pine', 'cypress'].includes(kind) && inGap(t)) return true;
     return kind === 'fir' && Math.abs(Math.atan2(dx, dz) - toTown) < 0.6 && t.y + 6.3 * t.size > SUMMIT.y + 1.7 - 0.36 * d;
   };
   for (const kind in lists) lists[kind] = lists[kind].filter((t) => !inTheWay(kind, t));
