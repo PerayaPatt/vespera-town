@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clamp } from './util.js';
 
 const LAND = { x: -395, z: -510, w: 820, d: 610 };      // metres covered by the picture
-const FULL = { x: -240, z: -430, w: 510, d: 505 };      // the part shown in the popup
+const FULL = { x: -240, z: -430, w: 650, d: 505 };      // the part shown in the popup; #map in index.html has the same shape
 const SCALE = 2.2;                                      // pixels per metre
 const NEAR = 130;                                       // metres across the small map
 const LEFT = ['square', 'lookout', 'hamlet', 'summit']; // names that stand left of their pin
