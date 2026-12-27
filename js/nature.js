@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
+import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layBackSlope, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
 
 let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -248,13 +248,13 @@ export function buildPlants(material, small) {
 
   // The east side of the lookout hill, the west coast and the mountain trail come last.
   // Plants on the trail make way, and so do firs that would hide the town from its viewpoint.
-  const all = Object.values(lists).flat();
-  for (const t of all) t.y -= terrainHeight(t.x, t.z);
-  layEastSide();
-  layWestSide();
-  layKnolls();
-  layTrail();
-  for (const t of all) t.y += terrainHeight(t.x, t.z);
+  const changeLand = (...changes) => {         // the plants go up and down with the ground
+    const all = Object.values(lists).flat();
+    for (const t of all) t.y -= terrainHeight(t.x, t.z);
+    for (const change of changes) change();
+    for (const t of all) t.y += terrainHeight(t.x, t.z);
+  };
+  changeLand(layEastSide, layWestSide, layKnolls, layTrail);
   // The new land has its own numbers, so nothing else changes. The rocks of the old bay go.
   const numbers = R;
   R = makeRandom(8);
@@ -289,6 +289,7 @@ export function buildPlants(material, small) {
     }
   }
   R = numbers;
+  changeLand(layBackSlope);
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {
     const dx = t.x - SUMMIT.x, dz = t.z - SUMMIT.z, d = Math.hypot(dx, dz), wide = kind === 'fir' ? 2.1 * t.size : 1.4;

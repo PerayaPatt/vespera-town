@@ -65,6 +65,7 @@ const SHORE = [
 const EAST_SIDE = [[243, 25], [255, 17], [257, 4], [268, -3], [281, -3], [291, -12], [292, -27], [299, -42], [312, -50], [325, -47], [333, -38], [345, -40], [354, -52], [358, -70], [370, -86], [388, -95], [406, -96], [417, -86], [430, -88], [438, -98],
   [450, -106], [464, -113], [478, -112], [489, -101], [499, -88], [514, -81], [531, -84], [541, -96], [556, -113], [577, -122], [600, -119], [614, -109], [630, -103], [641, -88], [659, -74], [684, -71], [703, -80], [715, -98], [733, -113],
   [760, -120], [783, -116], [801, -103], [826, -97], [853, -102], [871, -117], [899, -129], [931, -126], [960, -112], [990, -108], [1020, -118]];
+const FARM = { x: 238.5, z: -114.4 };                  // the farmhouse behind the hill
 const COVES = [[303, -46, 15], [382, -90, 18]];        // x, z, size: here the cliffs give way to a beach
 // The west coast up to the inlet at [-138, -67]: far headlands and bays, a sandy beach and the slim point with the
 // lighthouse. See layWestSide().
@@ -374,6 +375,19 @@ export function layEastSide() {
     if (!part) return;
     const k = j * xs.length + i, y = groundHeight(x, z), low = Math.max(...COVES.map(([cx, cz, size]) => bump(x, z, cx, cz, size)));
     h[k] = lerp(h[k], y > 0 ? y * (1 - 0.8 * low) : y, part);
+  }));
+}
+// Away from the sea the hill runs out slowly and evenly. The top, the path, the farmhouse and the shore stay as they are.
+// It is laid last, so the plants stand where they stood.
+export function layBackSlope() {
+  const { xs, zs, h } = GRID, path = LANES.find((p) => p.name === 'to the lookout').samples, farmY = terrainHeight(FARM.x, FARM.z);
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    if (x < 212 || x > 350 || z > -15 || z < -170) return;
+    const from = (o, r) => Math.max(0, Math.hypot(x - o.x, z - o.z) - r), r = from(VIEWPOINT, 0), k = j * xs.length + i;
+    let y = Math.min(VIEWPOINT.y - 0.34 * Math.max(0, r - 12), farmY + 0.45 * from(FARM, 9)), aside = Infinity;
+    for (const s of path) { y = Math.min(y, s.y + 0.45 * from(s, 4)); aside = Math.min(aside, from(s, 0)); }
+    const part = smoothstep(212, 224, x) * smoothstep(-15, -40, z) * smoothstep(12, 20, r) * smoothstep(3, 9, aside) * smoothstep(9, 16, from(FARM, 0)), more = y - h[k];
+    h[k] += part * (more > 0 ? more * smoothstep(12, 60, landDistance(x, z)) : Math.max(more, -4) * smoothstep(75, 50, r));
   }));
 }
 
