@@ -104,7 +104,7 @@ const firstView = () => (state.walking ? leaveTown() : orbit.back());
 // ---------- Walking ----------
 // A step is allowed when the ground ahead is dry, not blocked and not a cliff.
 function canStep(x, z, y, distance) {
-  if (Math.abs(x) > 330 || z < NORTH) return false;
+  if (x < -330 || x > 356 || z < NORTH) return false;
   const next = walkHeight(x, z);
   return next > 0.35 && Math.abs(next - y) < STEP + 0.95 * distance && !isBlocked(x, z) && !hitsPost(x, z);
 }

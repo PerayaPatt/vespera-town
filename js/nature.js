@@ -1,9 +1,9 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, addPost, addRocks, nearLanes, layTrail } from './layout.js';
+import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, layEastSide, layTrail } from './layout.js';
 
-const R = makeRandom(1416831465);             // another number gives other places for the plants
+let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
 
 // ---------- Terrain ----------
@@ -32,7 +32,7 @@ export function buildTerrain() {
     }
     return shade(c, 0.95 + 0.09 * R.next());
   };
-  // Nudge the corners at random so the ground shows loose facets, not a grid.
+  // Nudge the corners at random so the ground shows loose facets, not a grid. Beside lanes they stay, or the ground could rise through the paving.
   const last = GRID.farZ.at(-1), corners = new Map();
   const at = (i, j) => {
     const key = j * n + i;
@@ -41,7 +41,7 @@ export function buildTerrain() {
     if (j > last + 1 && j < zs.length - 1 && i && i < n - 1 && y > 0.8) {
       const step = Math.min(xs[i + 1] - x, x - xs[i - 1]) * 0.36, stepZ = Math.min(step, (zs[j + 1] - z) * 0.36, (z - zs[j - 1]) * 0.36);
       const nx = x + R.range(-step, step), nz = z + R.range(-stepZ, stepZ);
-      if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, c]) => !squareAt(nx + a, nz + c))) { x = nx; z = nz; y = terrainHeight(x, z); }
+      if (!nearLanes(x, z).some((p) => p.d < p.path.half + 3) && [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, c]) => !squareAt(nx + a, nz + c))) { x = nx; z = nz; y = terrainHeight(x, z); }
     }
     corners.set(key, [x, y, z]);
     return corners.get(key);
@@ -148,15 +148,18 @@ export function buildPlants(material, small) {
 
   // Countryside.
   const amount = small ? 0.6 : 1;
-  for (let i = 0; i < 2600 * amount; i++) {
-    const x = R.range(-255, 295), z = R.range(-262, 30);
-    if (!free(x, z, 3.2) || slopeAt(x, z) > 0.85) continue;
-    const wood = noise(x * 0.022, z * 0.022 + 90);
-    if (R.next() > 0.22 + smoothstep(-0.15, 0.5, wood)) continue;
-    if (inView(x, z) && Math.hypot(x - VIEWPOINT.x, z - VIEWPOINT.z) < 30) continue;
-    const kind = inView(x, z) ? 'bush' : wood > 0.25 ? R.pick(['pine', 'olive', 'pine', 'cypress']) : R.pick(['olive', 'olive', 'cypress', 'bush', 'bush']);
-    put(kind, x, z, R.range(0.75, 1.35), { tint: R.range(0.85, 1.12) });
-  }
+  const countryside = (tries, x0, x1, z0, z1, here = () => true) => {
+    for (let i = 0; i < tries * amount; i++) {
+      const x = R.range(x0, x1), z = R.range(z0, z1);
+      if (!here(x, z) || !free(x, z, 3.2) || slopeAt(x, z) > 0.85) continue;
+      const wood = noise(x * 0.022, z * 0.022 + 90);
+      if (R.next() > 0.22 + smoothstep(-0.15, 0.5, wood)) continue;
+      if (inView(x, z) && Math.hypot(x - VIEWPOINT.x, z - VIEWPOINT.z) < 30) continue;
+      const kind = inView(x, z) ? 'bush' : wood > 0.25 ? R.pick(['pine', 'olive', 'pine', 'cypress']) : R.pick(['olive', 'olive', 'cypress', 'bush', 'bush']);
+      put(kind, x, z, R.range(0.75, 1.35), { tint: R.range(0.85, 1.12) });
+    }
+  };
+  countryside(2600, -255, 295, -262, 30);
   // Rows of cypress beside the paths and behind the houses of the north road.
   for (const [x0, z0, x1, z1] of [[116, -86, 160, -104], [-126, -78, -160, -95], [-24, -160, -32, -186]]) {
     for (let t = 0; t <= 1; t += 0.09) {
@@ -214,11 +217,14 @@ export function buildPlants(material, small) {
     put('flower', x, z, R.range(0.8, 1.5), { y: terrainHeight(x, z) - 0.03, color: R.pick(petals) });
   }
   // Rocks where the cliffs meet the sea, below the quay ends and along the breakwater.
-  for (let i = 0; i < 9000; i++) {
-    const x = R.range(-250, 290), z = R.range(-130, 50), y = terrainHeight(x, z);
-    if (squareAt(x, z) || y < -2.6 || y > 1.6 || slopeAt(x, z) < 0.42) continue;
-    put('rock', x, z, R.range(0.8, 2.6), { y: y - 0.2, tint: R.range(0.75, 1.1) });
-  }
+  const shoreRocks = (tries, x0, x1, z0, z1) => {
+    for (let i = 0; i < tries; i++) {
+      const x = R.range(x0, x1), z = R.range(z0, z1), y = terrainHeight(x, z);
+      if (squareAt(x, z) || y < -2.6 || y > 1.6 || slopeAt(x, z) < 0.42) continue;
+      put('rock', x, z, R.range(0.8, 2.6), { y: y - 0.2, tint: R.range(0.75, 1.1) });
+    }
+  };
+  shoreRocks(9000, -250, 290, -130, 50);
   // Boulders at the foot of some quay walls, and the breakwater.
   for (const e of SQUARES[0].edges) {
     if (!e.sea || R.chance(0.45) || e.length < 6) continue;
@@ -237,11 +243,20 @@ export function buildPlants(material, small) {
   put('rock', -41, 13.5, 1.5, { y: 1.2 });
   put('rock', -42.3, 13.7, 1.3, { y: 0.95, tint: 0.9 });
 
-  // The mountain trail comes last. Plants on it make way, and so do firs that would hide the town from its viewpoint.
+  // The east side of the lookout hill and the mountain trail come last.
+  // Plants on the trail make way, and so do firs that would hide the town from its viewpoint.
   const all = Object.values(lists).flat();
   for (const t of all) t.y -= terrainHeight(t.x, t.z);
+  layEastSide();
   layTrail();
   for (const t of all) t.y += terrainHeight(t.x, t.z);
+  // The new land has its own numbers, so nothing else changes. The rocks of the old bay go.
+  const numbers = R;
+  R = makeRandom(8);
+  lists.rock = lists.rock.filter((t) => !isNewLand(t.x, t.z) || landDistance(t.x, t.z) < 4);
+  countryside(320, 230, 356, -100, 25, isNewLand);
+  shoreRocks(2400, 238, 365, -90, 30);
+  R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {
     const dx = t.x - SUMMIT.x, dz = t.z - SUMMIT.z, d = Math.hypot(dx, dz), wide = kind === 'fir' ? 2.1 * t.size : 1.4;

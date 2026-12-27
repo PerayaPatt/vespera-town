@@ -54,12 +54,17 @@ const SHORE = [
   [-91, -11], [-87, 5], [-70, 8], [-65, 21], [-47, 25], [-41, 13], [-30, 12], [-26, -10], [-9, -28], [8, -38],
   [28, -41], [45, -37], [50, -25], [62, -26], [68, -11], [83, -6], [91, -21], [103, -27], [108, -46],
   [121, -58], [131, -76], [157, -85], [172, -68], [165, -44], [178, -22], [173, 4], [193, 12], [203, 36], [230, 29], [237, 7], [263, 0], [257, -31], [283, -54], [330, -94], [450, -104], [1100, -150], [1100, -1300], [-1100, -1300]];
+// The east side of the lookout hill, in place of the bay between [230, 29] and [450, -104]: small headlands with a cove
+// and a wider bay between them. See layEastSide().
+const EAST_SIDE = [[243, 25], [255, 17], [257, 4], [268, -3], [281, -3], [291, -12], [292, -27], [299, -42], [312, -50], [325, -47], [333, -38], [345, -40], [354, -52], [358, -70], [370, -86], [388, -95], [406, -96], [417, -86], [430, -88], [438, -98]];
+const COVES = [[303, -46, 15], [382, -90, 18]];        // x, z, size: here the cliffs give way to a beach
+let shore = SHORE;
 
 const bump = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s));
 const wobble = (x, z) => noise(x * 0.035, z * 0.035) * 8 + noise(x * 0.11 + 9, z * 0.11) * 2.5;
 // Distance from the water: more than 0 on land.
 export function landDistance(x, z) {
-  return polygonDepth(SHORE, x, z) + wobble(x, z) * smoothstep(100, 128, Math.abs(x)) * 0.5;
+  return polygonDepth(shore, x, z) + wobble(x, z) * smoothstep(100, 128, Math.abs(x)) * 0.5;
 }
 
 // ---------- Hills ----------
@@ -326,6 +331,30 @@ export function terrainHeight(x, z) {
   return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 
+// More columns and rows where the ground gets finer shapes. The ground itself stays as it is.
+function refine(moreX, moreZ) {
+  const xs = [...GRID.xs, ...moreX].sort((a, b) => a - b), zs = [...GRID.zs, ...moreZ].sort((a, b) => a - b);
+  const h = Float32Array.from(zs.flatMap((z) => xs.map((x) => terrainHeight(x, z))));
+  Object.assign(GRID, { xs, zs, h, farX: GRID.farX.map((i) => xs.indexOf(GRID.xs[i])), farZ: GRID.farZ.map((j) => zs.indexOf(GRID.zs[j])) });
+}
+
+// ---------- East side of the lookout hill ----------
+// It is laid when the town and the plants already have their places, so nothing else has to move.
+export const isNewLand = (x, z) => x > 225 && polygonDepth(SHORE, x, z) < 4 && landDistance(x, z) > 0;
+export function layEastSide() {
+  const at = (x) => SHORE.findIndex((p) => p[0] === x), more = [];
+  for (let x = 292; x < 460; x += 4) if (GRID.xs.every((v) => Math.abs(v - x) > 1.5)) more.push(x);
+  refine(more, []);
+  const { xs, zs, h } = GRID;
+  shore = [...SHORE.slice(0, at(237)), ...EAST_SIDE, ...SHORE.slice(at(450))];
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    const part = x > 225 ? smoothstep(45, 12, polygonDepth(SHORE, x, z)) : 0;      // further inland nothing changes
+    if (!part) return;
+    const k = j * xs.length + i, y = groundHeight(x, z), low = Math.max(...COVES.map(([cx, cz, size]) => bump(x, z, cx, cz, size)));
+    h[k] = lerp(h[k], y > 0 ? y * (1 - 0.8 * low) : y, part);
+  }));
+}
+
 // ---------- Mountain trail ----------
 // It is laid when the town and the plants already have their places, so nothing else has to move.
 GRID.cut = new Set();                                  // grid points that the trail has changed
@@ -334,11 +363,10 @@ export function layTrail() {
   lane('mountain trail', 1.6, [[-38.7, -212.5], [-44, -228], [-52, -245], [-54, -266], [-34, -284], [-4, -296], [20, -308], [22, -326], [2, -340], [-22, -352], [-26, -370], [-8, -384], [SUMMIT.x, SUMMIT.z]], options);
   lane('trail to the top road', 1.6, [[81.7, -109.4], [84.5, -120], [84.5, -136], [83, -156], [89, -180], [91, -206], [90, -230], [102, -248], [114, -266], [110, -292], [92, -312], [84, -334], [98, -356], [100, -378], [80, -396], [56, -402], [SUMMIT.x, SUMMIT.z]], options);
   // The big cells of the mountain get extra rows, so the trail can be cut into them.
-  const { xs, cut } = GRID, zs = [...GRID.zs];
-  for (let z = -264; z > NORTH; z -= 2) zs.push(z);
-  zs.sort((a, b) => a - b);
-  const h = Float32Array.from(zs.flatMap((z) => xs.map((x) => terrainHeight(x, z))));
-  Object.assign(GRID, { zs, h, farZ: GRID.farZ.map((j) => zs.indexOf(GRID.zs[j])) });
+  const more = [];
+  for (let z = -264; z > NORTH; z -= 2) more.push(z);
+  refine([], more);
+  const { xs, zs, h, cut } = GRID;
   zs.forEach((z, j) => xs.forEach((x, i) => {
     const k = j * xs.length + i;
     if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > SUMMIT.r + 6.5 && !nearLanes(x, z).some((p) => p.path.trail && p.d < p.path.half + 7)) return;
