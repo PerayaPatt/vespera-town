@@ -60,18 +60,20 @@ const SHORE = [
   [-91, -11], [-87, 5], [-70, 8], [-65, 21], [-47, 25], [-41, 13], [-30, 12], [-26, -10], [-9, -28], [8, -38],
   [28, -41], [45, -37], [50, -25], [62, -26], [68, -11], [83, -6], [91, -21], [103, -27], [108, -46],
   [121, -58], [131, -76], [157, -85], [172, -68], [165, -44], [178, -22], [173, 4], [193, 12], [203, 36], [230, 29], [237, 7], [263, 0], [257, -31], [283, -54], [330, -94], [450, -104], [1100, -150], [1100, -1300], [-1100, -1300]];
-// The east side of the lookout hill, in place of the bay between [230, 29] and [450, -104]: small headlands with a cove
-// and a wider bay between them. See layEastSide().
-const EAST_SIDE = [[243, 25], [255, 17], [257, 4], [268, -3], [281, -3], [291, -12], [292, -27], [299, -42], [312, -50], [325, -47], [333, -38], [345, -40], [354, -52], [358, -70], [370, -86], [388, -95], [406, -96], [417, -86], [430, -88], [438, -98]];
+// The east side of the lookout hill, in place of the line from [230, 29] to [1100, -150]: small headlands with a cove and
+// a wider bay between them, then wide bays far away. See layEastSide().
+const EAST_SIDE = [[243, 25], [255, 17], [257, 4], [268, -3], [281, -3], [291, -12], [292, -27], [299, -42], [312, -50], [325, -47], [333, -38], [345, -40], [354, -52], [358, -70], [370, -86], [388, -95], [406, -96], [417, -86], [430, -88], [438, -98],
+  [450, -106], [464, -113], [478, -112], [489, -101], [499, -88], [514, -81], [531, -84], [541, -96], [556, -113], [577, -122], [600, -119], [614, -109], [630, -103], [641, -88], [659, -74], [684, -71], [703, -80], [715, -98], [733, -113],
+  [760, -120], [783, -116], [801, -103], [826, -97], [853, -102], [871, -117], [899, -129], [931, -126], [960, -112], [990, -108], [1020, -118]];
 const COVES = [[303, -46, 15], [382, -90, 18]];        // x, z, size: here the cliffs give way to a beach
 // The west coast up to the inlet at [-138, -67]: far headlands and bays, a sandy beach and the slim point with the
 // lighthouse. See layWestSide().
-const WEST_SIDE = [[-1100, -110], [-1010, -92], [-935, -88], [-875, -70], [-830, -58], [-790, -70], [-745, -74], [-706, -58], [-676, -50], [-650, -60], [-622, -68], [-590, -58], [-566, -46], [-540, -48], [-520, -62], [-496, -66], [-476, -56], [-455, -52], [-432, -62],
-  [-424, -66], [-416, -70], [-408, -74.5], [-399, -79], [-384, -84], [-367, -88], [-350, -88], [-334, -84], [-319, -77], [-304, -69], [-289, -64], [-273, -61], [-257, -58], [-243, -55], [-231, -52], [-221, -48], [-213, -43], [-207, -37], [-203, -30], [-201, -23], [-199, -16], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
-const BEACH = [[-425, -57], [-414, -62], [-404, -67], [-393, -71], [-380, -74], [-367, -77], [-350, -77], [-335, -73], [-320, -66], [-303, -58], [-274, -50], [-256, -47], [-240, -43], [-226, -40], [-214, -34], [-208, -28], [-204, -21],
-  [-199, -24], [-202, -32], [-206, -39], [-212, -47], [-219, -55], [-229, -67], [-241, -80], [-256, -91], [-271, -97], [-287, -102], [-303, -109], [-319, -112], [-333, -109], [-347, -104], [-361, -103], [-376, -95], [-388, -89], [-398, -84], [-408, -78], [-418, -73], [-427, -69]];
+const WEST_SIDE = [[-1100, -104], [-1009.9, -101], [-928.9, -84.8], [-861.4, -81.2], [-807.4, -65], [-766.9, -54.2], [-730.9, -65], [-690.4, -68.6], [-655.3, -54.2], [-628.3, -47], [-604.9, -56], [-579.7, -63.2], [-550.9, -54.2], [-529.3, -43.4], [-505.9, -45.2], [-487.9, -57.8], [-466.3, -61.4], [-448.3, -52.4], [-429.4, -48.8], [-408.7, -57.8],
+  [-401.5, -61.4], [-394.3, -65], [-387.1, -69.1], [-379, -73.1], [-365.5, -77.6], [-350.2, -81.2], [-334.9, -81.2], [-320.5, -77.6], [-307, -71.3], [-293.5, -64.1], [-280, -59.6], [-265.6, -56.9], [-251.2, -54.2], [-238.6, -51.5], [-227.8, -48.8], [-218.8, -45.2], [-211.6, -40.7], [-206.2, -35.3], [-202.6, -29], [-200.8, -22.7], [-199, -16], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
+const BEACH = [[-402.4, -53.3], [-392.5, -57.8], [-383.5, -62.3], [-373.6, -65.9], [-361.9, -68.6], [-350.2, -71.3], [-334.9, -71.3], [-321.4, -67.7], [-307.9, -61.4], [-292.6, -54.2], [-266.5, -47], [-250.3, -44.3], [-235.9, -40.7], [-223.3, -38], [-212.5, -32.6], [-207.1, -27.2], [-203.5, -20.9],
+  [-199, -23.6], [-201.7, -30.8], [-205.3, -37.1], [-210.7, -44.3], [-217, -51.5], [-226, -62.3], [-236.8, -74], [-250.3, -83.9], [-263.8, -89.3], [-278.2, -93.8], [-292.6, -100.1], [-307, -102.8], [-319.6, -100.1], [-332.2, -95.6], [-344.8, -94.7], [-358.3, -87.5], [-369.1, -82.1], [-378.1, -77.6], [-387.1, -72.2], [-396.1, -67.7], [-404.2, -64.1]];
 // At both ends the sand narrows to a strip with more and larger rocks. From the sand to the cliff:
-export const BEACH_ENDS = [[[-402, -79], [-427, -66]], [[-213, -46], [-200, -24]]];
+export const BEACH_ENDS = [[[-381.7, -73.1], [-404.2, -61.4]], [[-211.6, -43.4], [-199.9, -23.6]]];
 // The high ground of the point. Its ragged western edge is a cliff above the end of the beach.
 const BLUFF = [[-178, -82], [-187, -80], [-192, -76], [-197, -70], [-190, -65], [-196, -59], [-194, -56], [-189, -53], [-190, -48], [-197, -43], [-191, -37], [-194, -31], [-198, -26], [-197, -19], [-192, -14], [-183, -14], [-176, -30]];
 let shore = SHORE, beach = [];
@@ -361,12 +363,14 @@ function refine(moreX, moreZ) {
 export const isNewLand = (x, z) => x > 225 && polygonDepth(SHORE, x, z) < 4 && landDistance(x, z) > 0;
 export function layEastSide() {
   const at = (x) => SHORE.findIndex((p) => p[0] === x), more = [];
-  for (let x = 292; x < 460; x += 4) if (GRID.xs.every((v) => Math.abs(v - x) > 1.5)) more.push(x);
+  for (let x = 292, step = 4; x < 1010; x += step, step *= x < 460 ? 1 : 1.08) if (GRID.xs.every((v) => Math.abs(v - x) > 1.5)) more.push(x);
   refine(more, []);
   const { xs, zs, h } = GRID;
-  shore = [...SHORE.slice(0, at(237)), ...EAST_SIDE, ...SHORE.slice(at(450))];
+  shore = [...SHORE.slice(0, at(237)), ...EAST_SIDE, ...SHORE.slice(at(1100))];
   zs.forEach((z, j) => xs.forEach((x, i) => {
-    const part = x > 225 ? smoothstep(45, 12, polygonDepth(SHORE, x, z)) : 0;      // further inland nothing changes
+    if (x < 225 || z < -255) return;
+    // Further inland nothing changes. Far to the east the whole slope follows the new shore.
+    const part = lerp(smoothstep(45, 12, polygonDepth(SHORE, x, z)), 1, smoothstep(440, 490, x)) * smoothstep(-255, -200, z);
     if (!part) return;
     const k = j * xs.length + i, y = groundHeight(x, z), low = Math.max(...COVES.map(([cx, cz, size]) => bump(x, z, cx, cz, size)));
     h[k] = lerp(h[k], y > 0 ? y * (1 - 0.8 * low) : y, part);
@@ -388,7 +392,7 @@ export function layWestSide() {
     if (x > -118 || z < -255) return;
     const inland = landDistance(x, z), behind = Math.max(0, -polygonDepth(beach, x, z)), k = j * xs.length + i;
     // Behind the beach and the point, only the ground near the coast changes. Further west the whole slope follows the new shore.
-    const near = lerp(smoothstep(60, 35, Math.min(inland, behind)), 1, smoothstep(-300, -360, x));
+    const near = lerp(smoothstep(60, 35, Math.min(inland, behind)), 1, smoothstep(-290, -344, x));
     const part = near * smoothstep(-118, -128, x) * smoothstep(-255, -200, z);
     if (!part) return;
     let y;
@@ -397,12 +401,41 @@ export function layWestSide() {
       // Sand rises slowly from the water to low dunes. The hill begins behind them, with an easy slope.
       const sand = (2.6 + 0.5 * noise(x * 0.07, z * 0.07) + behind * 0.04) * (1 - Math.exp(-inland / 14)) * smoothstep(42, 18, behind);
       y = Math.max(sand, wildHeight(x, z, Math.min(inland, behind * lerp(0.45, 1, smoothstep(10, 45, behind)))));
-      y += 5 * bump(x, z, -430, -76, 7) * smoothstep(0, 5, inland);
+      y += 4 * bump(x, z, -407, -71, 8) * smoothstep(0, 5, inland);
       const top = lerp(17, 20.5, smoothstep(-80, -25, z)) + noise(x * 0.1, z * 0.1);
       y = levelled(x, z, lerp(y, Math.max(y, top), smoothstep(-2.5, 2.5, polygonDepth(BLUFF, x, z) + noise(x * 0.2, z * 0.2) * 3)));
     }
     h[k] = lerp(h[k], y, part);
   }));
+}
+
+// ---------- Raised ground ----------
+// Hills and crags here and there outside the town, no two alike. They are laid with the coasts.
+// front, back: 1 is a rock face, 2 runs out slowly as grass. The front looks to the sea, or to "turn" from there.
+export const KNOLLS = [
+  { x: -448, z: -172, size: 24, high: 12, long: 1.5, turn: 0.4, front: 2, back: 2 },                 // wide grassy hill
+  { x: -338, z: -152, size: 7, high: 5, long: 4.2, turn: -0.45, front: 1, back: 2 },                 // long low ridge
+  { x: -276, z: -196, size: 14, high: 15, long: 1.1, turn: 0.8, front: 1, back: 1.1, rough: 0.8 },   // tall crag
+  { x: -163, z: -134, size: 11, high: 3, long: 1.3, turn: 0, front: 2, back: 2 },                    // low mound
+  { x: -176, z: -214, size: 8, high: 6, long: 1.6, turn: -0.9, front: 1, back: 1.3, rough: 0.8 },    // small crag
+  { x: 174, z: -150, size: 5, high: 2.8, long: 2.6, turn: 0.6, front: 1, back: 1.8 },                // rocky step
+  { x: 204, z: -196, size: 15, high: 8, long: 1, turn: 0.3, front: 1, back: 1.9 },                   // bluff
+  { x: 282, z: -150, size: 15, high: 4.5, long: 1.2, turn: 0, front: 1.8, back: 2 },                 // mound with a crag on its shoulder
+  { x: 290, z: -158, size: 5, high: 5.5, long: 1.2, turn: 0.5, front: 1, back: 1, rough: 0.5 },
+  { x: 338, z: -180, size: 18, high: 7, long: 1.3, turn: -0.3, front: 1, back: 2 },                  // two steps
+  { x: 345, z: -196, size: 11, high: 7, long: 1.5, turn: 0.35, front: 1, back: 2 },
+  { x: 456, z: -176, size: 17, high: 17, long: 1.7, turn: -0.6, front: 1, back: 1.6, rough: 0.5 }];  // big crag
+export function layKnolls() {
+  const { xs, zs, h } = GRID;
+  for (const k of KNOLLS) {
+    const s = Math.sin(k.turn), c = Math.cos(k.turn);
+    zs.forEach((z, j) => xs.forEach((x, i) => {
+      const dx = x - k.x, dz = z - k.z, across = (dx * c - dz * s) / (k.size * k.long), ahead = (dx * s + dz * c) / k.size, d = Math.hypot(across, ahead);
+      if (d > 2.5) return;
+      const wide = lerp(k.back, k.front, smoothstep(-0.5, 0.35, ahead / (d || 1))), edge = d + noise(x * 0.08, z * 0.08 + 60) * 0.45;
+      h[j * xs.length + i] += k.high * smoothstep(wide, 1 - wide / 2, edge) * (1 + (k.rough ?? 0) * noise(x * 0.17, z * 0.17 + 30)) * smoothstep(-262, -246, z);
+    }));
+  }
 }
 
 // ---------- Mountain trail ----------

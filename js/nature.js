@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, BEACH_ENDS, layEastSide, layWestSide, layTrail } from './layout.js';
+import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
 
 let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -23,7 +23,8 @@ export function buildTerrain() {
     let c = grass[Math.min(3, Math.floor(patch * 3.6 + R.next() * 0.35))];
     c = mix(c, forest, smoothstep(24, 70, cy) * smoothstep(-200, -300, cz) * 0.85);
     c = mix(c, pale, smoothstep(120, 190, cy + noise(cx * 0.03, cz * 0.03) * 30));
-    c = mix(c, R.chance(0.5) ? rock : rockDark, smoothstep(0.2, 0.36, slope));
+    const green = cx < -350 ? Math.min(1, sandAt(cx, cz, 60) * 3) : 0;           // only grass at the far end of the beach
+    c = mix(c, R.chance(0.5) ? rock : rockDark, smoothstep(0.2, 0.36, slope) * (1 - green));
     c = mix(c, sand, smoothstep(1.9, 1.3, cy) * smoothstep(0.3, 0.12, slope));
     const onBeach = smoothstep(0.35, 0.65, sandAt(cx, cz) + noise(cx * 0.3, cz * 0.3) * 0.5) * smoothstep(0.3, 0.15, slope);
     if (onBeach) c = mix(c, mix(shade(sand, 0.96 + noise(cx * 0.2, cz * 0.2) * 0.06), wet, smoothstep(1, 0.3, cy)), onBeach);
@@ -251,6 +252,7 @@ export function buildPlants(material, small) {
   for (const t of all) t.y -= terrainHeight(t.x, t.z);
   layEastSide();
   layWestSide();
+  layKnolls();
   layTrail();
   for (const t of all) t.y += terrainHeight(t.x, t.z);
   // The new land has its own numbers, so nothing else changes. The rocks of the old bay go.
@@ -266,13 +268,26 @@ export function buildPlants(material, small) {
   for (const kind in lists) lists[kind] = lists[kind].filter((t) => t.x > -138 || stays(t.x, t.z));
   shoreRocks(5000, -440, -138, -130, 40);
   const old = [lists.cypress, lists.pine, lists.olive, lists.bush].flat();
-  countryside(520, -440, -200, -150, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
+  countryside(480, -415, -200, -150, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
   // Rocks at both ends of the beach: few and small on the sand, more and larger toward the cliff.
   for (const [a, b] of BEACH_ENDS) for (let i = 0; i < 16; i++) {
     const t = R.next() ** 0.7, x = lerp(a[0], b[0], t) + R.range(-4, 4), z = lerp(a[1], b[1], t) + R.range(-4, 4), y = terrainHeight(x, z);
     if (y > -1 && y < 2.2) put('rock', x, z, R.range(0.4, 0.8) + t * 1.1, { y: y - 0.15, tint: R.range(0.75, 1.1) });
   }
-  lists.rock = lists.rock.filter((t) => t.x > -385);   // but none at the far end
+  lists.rock = lists.rock.filter((t) => t.x > -366);   // but none at the far end
+  // Big rocks outside the town: some below the hills and crags, the others at random, alone or with smaller ones around them.
+  R = makeRandom(9);
+  const growing = [lists.cypress, lists.pine, lists.olive, lists.bush, lists.vine].flat();
+  for (let i = 0; i < 40; i++) {
+    const { x: cx, z: cz, size: far } = KNOLLS[i * 3] ?? { x: R.range(-420, 420), z: R.range(-235, -60), size: 0 };
+    const turn = R.range(-1, 1), size = R.range(1.4, 4.2), x = cx + Math.sin(turn) * far, z = cz + Math.cos(turn) * far;
+    if (!free(x, z, 10) || isBlocked(x, z, 10) || inView(x, z) || sandAt(x, z, 12) || growing.some((t) => Math.hypot(t.x - x, t.z - z) < size * 1.2 + 2)) continue;
+    put('rock', x, z, size, { y: terrainHeight(x, z) - size * 0.1, tint: R.range(0.85, 1.05) });
+    for (let n = R.int(0, 5); n > 0; n--) {
+      const a = R.range(0, TAU), s = size * R.range(0.2, 0.6), d = size + R.range(-0.4, 1.6), rx = x + Math.sin(a) * d, rz = z + Math.cos(a) * d;
+      put('rock', rx, rz, s, { y: terrainHeight(rx, rz) - s * 0.1, tint: R.range(0.8, 1.1) });
+    }
+  }
   R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {
