@@ -180,7 +180,7 @@ export function buildPlants(material, small) {
   }
   // Trees in the squares, then small gardens between the houses.
   for (const [x, z, kind, size] of [[-86, -91, 'cypress', 1.4], [-82, -101, 'cypress', 1.2], [-66, -104.5, 'cypress', 1.35], [-49, -91, 'pine', 0.8], [-41, -70, 'olive', 1.05], [-55, -51, 'olive', 0.95],
-    [-5, -78, 'olive', 1.15], [-15.5, -73.75, 'olive', 0.8], [61, -63, 'pine', 0.75], [72, -58, 'olive', 1], [22, -93, 'olive', 1.35], [-36, 7, 'olive', 1], [-32, -13, 'olive', 0.9], [-21, -32.5, 'olive', 1.1], [22, -49.5, 'olive', 0.95], [42, -49, 'olive', 1.1]]) {
+    [-5, -78, 'olive', 1.15], [-15.5, -73.75, 'olive', 0.8], [61, -63, 'pine', 0.75], [72, -58, 'olive', 1], [22, -93, 'olive', 1.35], [-36, 7, 'olive', 1], [-32, -13, 'olive', 0.9], [-19.7, -31, 'olive', 1.1], [22, -49.5, 'olive', 0.95], [43.9, -45.9, 'olive', 1.1]]) {
     if (!isBlocked(x, z, 0.7) && squareAt(x, z)) put(kind, x, z, size, { y: squareAt(x, z).y - 0.05 });
   }
   for (let i = 0; i < 900; i++) {
