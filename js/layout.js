@@ -25,7 +25,7 @@ const intoFrame = (o, x, z) => [
 export function insidePolygon(points, x, z) {
   let inside = false;
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, zi] = points[i], [xj, zj] = points[j];
+    const xi = points[i][0], zi = points[i][1], xj = points[j][0], zj = points[j][1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
@@ -35,11 +35,16 @@ export function segmentDistance(x, z, ax, az, bx, bz) {
   const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
 }
-// Distance to the outline: positive inside, negative outside.
+// Distance to the outline: positive inside, negative outside. It is asked for very often, so it measures only the closest side exactly.
 export function polygonDepth(points, x, z) {
-  let best = Infinity;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) best = Math.min(best, segmentDistance(x, z, ...points[j], ...points[i]));
-  return insidePolygon(points, x, z) ? best : -best;
+  let best = Infinity, a = [0, 0], b = a;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const p = points[j], dx = points[i][0] - p[0], dz = points[i][1] - p[1];
+    const t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz), 0, 1), ex = x - p[0] - dx * t, ez = z - p[1] - dz * t;
+    if (ex * ex + ez * ez < best) { best = ex * ex + ez * ez; a = p; b = points[i]; }
+  }
+  const d = points.length ? segmentDistance(x, z, ...a, ...b) : Infinity;
+  return insidePolygon(points, x, z) ? d : -d;
 }
 // Every outline runs the same way round, so "outward" is always (dz, -dx).
 function tidy(points) {
@@ -62,9 +67,12 @@ const COVES = [[303, -46, 15], [382, -90, 18]];        // x, z, size: here the c
 // The west coast up to the inlet at [-138, -67]: far headlands and bays, a sandy beach and the slim point with the
 // lighthouse. See layWestSide().
 const WEST_SIDE = [[-1100, -110], [-1010, -92], [-935, -88], [-875, -70], [-830, -58], [-790, -70], [-745, -74], [-706, -58], [-676, -50], [-650, -60], [-622, -68], [-590, -58], [-566, -46], [-540, -48], [-520, -62], [-496, -66], [-476, -56], [-455, -52], [-432, -62],
-  [-421, -69], [-411, -74], [-398, -79], [-383, -84], [-367, -88], [-350, -88], [-334, -84], [-319, -77], [-304, -69], [-289, -64], [-273, -61], [-257, -58], [-243, -54], [-230, -50], [-218, -45], [-208, -38], [-201, -30], [-198, -20], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
-const BEACH = [[-417, -62], [-400, -68], [-385, -73], [-367, -77], [-350, -77], [-335, -73], [-320, -66], [-303, -58], [-274, -50], [-256, -47], [-240, -43], [-226, -38], [-213, -31], [-203, -23], [-196, -27],
-  [-199, -34], [-204, -41], [-212, -51], [-221, -61], [-231, -72], [-242, -82], [-256, -91], [-271, -97], [-287, -102], [-303, -109], [-319, -112], [-333, -109], [-347, -104], [-361, -103], [-376, -96], [-391, -89], [-405, -81], [-417, -73]];
+  [-423, -66], [-414, -69], [-408, -73], [-398, -78], [-383, -84], [-367, -88], [-350, -88], [-334, -84], [-319, -77], [-304, -69], [-289, -64], [-273, -61], [-257, -58], [-243, -54], [-230, -50], [-219, -46], [-211, -42], [-207, -36], [-203, -34], [-200, -28], [-198, -20], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
+const BEACH = [[-405, -68], [-393, -71], [-380, -74], [-367, -77], [-350, -77], [-335, -73], [-320, -66], [-303, -58], [-274, -50], [-256, -47], [-240, -43], [-226, -38], [-212, -35], [-208, -42],
+  [-213, -51], [-221, -61], [-231, -72], [-242, -82], [-256, -91], [-271, -97], [-287, -102], [-303, -109], [-319, -112], [-333, -109], [-347, -104], [-361, -103], [-376, -95], [-388, -89], [-398, -83], [-405, -77]];
+export const BEACH_ENDS = [[-411, -77], [-204, -41]];   // low rocky places
+// The high ground of the point. Its ragged western edge is a cliff above the end of the beach.
+const BLUFF = [[-178, -82], [-187, -80], [-192, -76], [-197, -70], [-190, -65], [-196, -59], [-194, -56], [-189, -53], [-190, -48], [-197, -43], [-191, -37], [-194, -31], [-198, -26], [-197, -19], [-192, -14], [-183, -14], [-176, -30]];
 let shore = SHORE, beach = [];
 
 const bump = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s));
@@ -73,8 +81,8 @@ const wobble = (x, z) => noise(x * 0.035, z * 0.035) * 8 + noise(x * 0.11 + 9, z
 export function landDistance(x, z) {
   return polygonDepth(shore, x, z) + wobble(x, z) * smoothstep(100, 128, Math.abs(x)) * 0.5 * (1 - 0.8 * sandAt(x, z, 12));
 }
-// 1 on the beach, 0 more than "soft" metres away from it.
-export const sandAt = (x, z, soft = 3) => smoothstep(-soft, 0, polygonDepth(beach, x, z) + noise(x * 0.07, z * 0.07 + 20) * 3);
+// 1 on the beach, 0 more than "soft" metres away from it. Nothing east of x = -150 is that near.
+export const sandAt = (x, z, soft = 3) => x > -150 ? 0 : smoothstep(-soft, 0, polygonDepth(beach, x, z) + noise(x * 0.07, z * 0.07 + 20) * 3);
 
 // ---------- Hills ----------
 // The hill of the town: a high western headland, a ravine down to the harbour and a lower eastern ridge.
@@ -387,7 +395,10 @@ export function layWestSide() {
     else {
       // Sand rises slowly from the water to low dunes. The hill begins behind them, with an easy slope.
       const sand = (2.6 + 0.5 * noise(x * 0.07, z * 0.07) + behind * 0.04) * (1 - Math.exp(-inland / 14)) * smoothstep(42, 18, behind);
-      y = levelled(x, z, Math.max(sand, wildHeight(x, z, Math.min(inland, behind * lerp(0.45, 1, smoothstep(10, 45, behind))))));
+      y = Math.max(sand, wildHeight(x, z, Math.min(inland, behind * lerp(0.45, 1, smoothstep(10, 45, behind)))));
+      for (const [cx, cz] of BEACH_ENDS) y += 5 * bump(x, z, cx, cz, 6) * smoothstep(0, 4, inland);
+      const top = lerp(17, 20.5, smoothstep(-80, -25, z)) + noise(x * 0.1, z * 0.1);
+      y = levelled(x, z, lerp(y, Math.max(y, top), smoothstep(-2.5, 2.5, polygonDepth(BLUFF, x, z) + noise(x * 0.2, z * 0.2) * 3)));
     }
     h[k] = lerp(h[k], y, part);
   }));

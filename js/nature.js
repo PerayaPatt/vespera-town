@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, layEastSide, layWestSide, layTrail } from './layout.js';
+import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, BEACH_ENDS, layEastSide, layWestSide, layTrail } from './layout.js';
 
 let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -260,13 +260,18 @@ export function buildPlants(material, small) {
   countryside(320, 230, 356, -100, 25, isNewLand);
   shoreRocks(2400, 238, 365, -90, 30);
   // The west coast gets new rocks, and a few trees and bushes behind the beach.
-  // What stood on the new sand, in the new water or beside the new place of the lighthouse goes.
-  const stays = (x, z) => terrainHeight(x, z) > 2.3 && !sandAt(x, z) && Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 9;
+  // What stood on the new sand, in the new water, on the new cliff or beside the new place of the lighthouse goes.
+  const stays = (x, z) => terrainHeight(x, z) > 2.3 && !sandAt(x, z) && (z < -100 || slopeAt(x, z) < 1) && Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 9;
   lists.rock = lists.rock.filter((t) => t.x > -138);
   for (const kind in lists) lists[kind] = lists[kind].filter((t) => t.x > -138 || stays(t.x, t.z));
   shoreRocks(5000, -440, -138, -130, 40);
   const old = [lists.cypress, lists.pine, lists.olive, lists.bush].flat();
-  countryside(520, -440, -190, -150, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
+  countryside(520, -440, -200, -150, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
+  // Some rocks at both ends of the beach.
+  for (const [cx, cz] of BEACH_ENDS) for (let i = 0; i < 40; i++) {
+    const x = cx + R.range(-10, 10), z = cz + R.range(-10, 12), y = terrainHeight(x, z);
+    if (y > -1.2 && y < 2.2) put('rock', x, z, R.range(0.6, 2.2), { y: y - 0.2, tint: R.range(0.75, 1.1) });
+  }
   R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {
