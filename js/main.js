@@ -55,6 +55,7 @@ export const PLACES = {
   square: { x: -46.5, z: -52, yaw: facing(-46.5, -52, -63, -75), pitch: 0.3 },
   lookout: { x: VIEWPOINT.x + lookX * 6.6, z: VIEWPOINT.z + lookZ * 6.6, yaw: facing(VIEWPOINT.x, VIEWPOINT.z, TOWN.x, TOWN.z - 4), pitch: -0.12 },
   lighthouse: { x: LIGHTHOUSE.x + 2, z: LIGHTHOUSE.z - 12, yaw: facing(LIGHTHOUSE.x, LIGHTHOUSE.z, TOWN.x - 30, TOWN.z), pitch: 0 },
+  beach: { x: -300, z: -80, yaw: facing(-300, -80, LIGHTHOUSE.x - 15, LIGHTHOUSE.z), pitch: 0.05 },
   summit: { x: SUMMIT.x, z: SUMMIT.z + 5.3, yaw: facing(SUMMIT.x, SUMMIT.z, TOWN.x, TOWN.z), pitch: -0.14 },
   hamlet: { x: HAMLET.x + 3, z: HAMLET.z + 4, yaw: facing(HAMLET.x, HAMLET.z, TOWN.x, TOWN.z), pitch: 0.05 },
 };

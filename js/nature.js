@@ -272,6 +272,7 @@ export function buildPlants(material, small) {
     const t = R.next() ** 0.7, x = lerp(a[0], b[0], t) + R.range(-4, 4), z = lerp(a[1], b[1], t) + R.range(-4, 4), y = terrainHeight(x, z);
     if (y > -1 && y < 2.2) put('rock', x, z, R.range(0.4, 0.8) + t * 1.1, { y: y - 0.15, tint: R.range(0.75, 1.1) });
   }
+  lists.rock = lists.rock.filter((t) => t.x > -385);   // but none at the far end
   R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {
