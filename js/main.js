@@ -178,7 +178,7 @@ const pointers = new Map();
 view.addEventListener('pointerdown', (e) => {
   $('places').hidden = true;
   if (!state.walking || isLocked()) return;
-  const useStick = e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && ![...pointers.values()].some((p) => p.stick);
+  const useStick = e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight / 2 && ![...pointers.values()].some((p) => p.stick);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick: useStick, moved: 0 });
   try { view.setPointerCapture(e.pointerId); } catch { /* optional */ }
   if (useStick) {

@@ -9,8 +9,8 @@ Built with [Three.js](https://threejs.org). Everything is static: no build step 
 
 | | Computer | Phone |
 |---|---|---|
-| Walk | WASD or arrow keys, Shift to run | Drag on the left side, further to run |
-| Look | Mouse (Esc frees it) | Drag on the right side |
+| Walk | WASD or arrow keys, Shift to run | Drag on the lower left, further to run |
+| Look | Mouse (Esc frees it) | Drag anywhere else |
 | Time of day | Slider, Q / E or mouse wheel | Slider |
 | Let time pass | Play button or F | Play button |
 | Full map, click a place to go there | M or click the small map | Tap the small map |
