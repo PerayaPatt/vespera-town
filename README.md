@@ -17,6 +17,15 @@ Built with [Three.js](https://threejs.org). Everything is static: no build step 
 | Back to the first view | "First view" button or B | "First view" button |
 | Turn and zoom the whole town, before you walk in | Drag, mouse wheel | Drag, pinch |
 
+## Install it as an app
+
+Open https://perayapatt.github.io/vespera-town/ and then:
+
+- **Chrome or Edge, computer or Android:** press "Install app" on the first view.
+- **iPhone or iPad:** in Safari, press Share, then "Add to Home Screen".
+
+The app opens without the browser bars. After the first visit the town also opens without internet, as an app or in the browser.
+
 ## Run it on your computer
 
 The code uses JavaScript modules, so opening `index.html` directly will not work.
@@ -26,13 +35,13 @@ Start a small local server in this folder:
 python -m http.server 8000
 ```
 
-Then open http://localhost:8000. An internet connection is needed, because Three.js and the fonts load from a CDN.
+Then open http://localhost:8000. No internet connection is needed: Three.js and the fonts are in `lib/`.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `index.html` | Page, styles, buttons and the Three.js version |
+| `index.html` | Page, styles and buttons |
 | `js/main.js` | Scene setup, walking, input and the main loop |
 | `js/layout.js` | Town plan: shore, hills, squares, streets, ground height and what blocks the way |
 | `js/town.js` | Houses, cathedral, harbour, lamps and cafes |
@@ -41,7 +50,11 @@ Then open http://localhost:8000. An internet connection is needed, because Three
 | `js/lights.js` | Night lighting |
 | `js/map.js` | Small map and full map |
 | `js/orbit.js` | First view, turning and zooming the whole town |
+| `js/app.js` | "Install app" button, and which files to keep for use without internet |
 | `js/util.js` | Random numbers, noise and the mesh builder |
+| `sw.js` | Opens the town from the kept files when there is no internet |
+| `manifest.json`, `icons/` | Name, colours and icon of the app |
+| `lib/` | Three.js 0.187.0 (minified by jsDelivr) and the fonts Figtree and Marcellus, with their licences |
 
 ## Easy things to change
 

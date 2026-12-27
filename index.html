@@ -5,8 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vespera Town</title>
 <meta name="description" content="A small 3D seaside town you can walk through, from day to night. Built with Three.js.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Marcellus&display=swap">
+<meta name="theme-color" content="#1a3474">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-full.png">
 <style>
+@font-face{font-family:Figtree;font-weight:400 600;font-display:swap;src:url(lib/figtree.woff2) format("woff2")}
+@font-face{font-family:Marcellus;font-display:swap;src:url(lib/marcellus.woff2) format("woff2")}
 :root{color-scheme:dark;--ink:#fff6e6;--panel:#14203fd9;--line:#ffffff2e;--sun:#ffc56b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -34,21 +39,23 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 @keyframes aside{from{opacity:0}}
 #intro h1{font:400 clamp(40px,7vw,68px)/1.02 Marcellus,Georgia,serif;margin:0 0 10px}
 #intro p{margin:0 0 20px;font-size:17px;max-width:34ch}
-#start{min-height:52px;padding:0 28px;border-radius:26px;background:var(--sun);color:#2b1a08;font-weight:600;font-size:18px;visibility:hidden;pointer-events:auto}
+#start{min-height:52px;margin:0 8px 8px 0;padding:0 28px;border-radius:26px;background:var(--sun);color:#2b1a08;font-weight:600;font-size:18px;visibility:hidden;pointer-events:auto}
 .exploring #start{min-height:44px;padding:0 20px;font-size:16px}
-#intro #tip{margin:14px 0 0;font-size:15px;visibility:hidden}
+#intro #tip{margin:6px 0 0;font-size:15px;visibility:hidden}
 .ready #intro #tip{visibility:visible}
 #tip .touch{display:none}
 @media (pointer:coarse){#tip .mouse{display:none}#tip .touch{display:inline}}
 #start:hover{background:#ffd48f}
-.ready #start{visibility:visible}
+#install{min-height:52px;padding:0 22px;border-radius:26px;background:var(--panel);font-weight:500;visibility:hidden;pointer-events:auto}
+#install:hover{background:#26345f}
+.ready #start,.ready #install{visibility:visible}
 #status{font-size:15px}
 .ready #status,.walking #intro{display:none}
 </style>
 <section id="intro">
   <h1>Vespera Town</h1>
   <p>A small harbour town on a hillside by the sea. Climb the stairs to the square, or cross the bay and look back from the hill.</p>
-  <button id="start" type="button">Walk into town</button>
+  <button id="start" type="button">Walk into town</button><button id="install" type="button" hidden>Install app</button>
   <div id="status" role="status">Building the town…</div>
   <p id="tip"><span class="mouse">Or drag to turn the town, and scroll to zoom.</span><span class="touch">Or drag to turn the town, and pinch to zoom.</span></p>
 </section>
@@ -155,10 +162,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
   <button type="button" data-place="summit">Mountain viewpoint</button>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <script type="module">
+import { keepFiles } from './js/app.js';
 // Let the title appear first, then build the world.
-requestAnimationFrame(() => setTimeout(() => import('./js/main.js').catch((error) => {
+requestAnimationFrame(() => setTimeout(() => import('./js/main.js').then(keepFiles, (error) => {
   console.error(error);
   document.getElementById('status').textContent = 'This browser could not open the 3D town. Try a recent Chrome, Edge or Safari.';
 }), 30));
