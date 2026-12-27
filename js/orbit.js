@@ -1,4 +1,5 @@
-// The town seen from outside: drag to turn it, scroll or pinch to zoom.
+// The town seen from outside: drag to turn it, scroll or pinch to zoom,
+// and drag with the right button, use two fingers or press WASD to move over it.
 // When nobody touches anything for a while, it glides back to the first view.
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from './util.js';
@@ -6,13 +7,15 @@ import { TOWN, terrainHeight } from './layout.js';
 
 const REST = 60;                       // seconds without input before the first view comes back
 const BACK = 4;                        // seconds it takes to get there
-const NEAREST = 60, FARTHEST = 340;    // metres from the middle of the town
+const NEAREST = 60, FARTHEST = 340;    // metres from the point that the camera looks at
 const STEEPEST = 1.4;                  // how far the view can tilt, in radians
+const LOOK = { west: -240, east: 240, north: -320, south: 80 };       // where that point can be
+const LAND = { west: -372, east: 384, north: -432, south: 324 };      // where the camera can be
 
 // Height of the hills, houses and trees for every few metres. It is widened and smoothed,
 // so the camera glides over things instead of through them.
 function buildSkyline(town, plants) {
-  const CELL = 6, X = -372, Z = -432, W = 126, D = 126, wide = 3;
+  const CELL = 6, X = LAND.west, Z = LAND.north, W = (LAND.east - X) / CELL, D = (LAND.south - Z) / CELL, wide = 3;
   let tops = new Float32Array(W * D);
   const raise = (x0, x1, z0, z1, y) => {
     for (let j = Math.max(0, Math.floor((z0 - Z) / CELL)); j <= Math.min(D - 1, Math.floor((z1 - Z) / CELL)); j++) {
@@ -55,12 +58,13 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
   const skyline = buildSkyline(town, plants);
   const middle = new THREE.Vector3(), spot = new THREE.Vector3(), fingers = new Map();
   let mode = 'first';                       // 'first', 'free' or 'back'
-  let pose = {}, goal = {}, start = {};     // turn and tilt in radians, far in metres
+  // turn and tilt in radians, far in metres, and x, y, z of the point that the camera looks at
+  let pose = {}, goal = {}, start = {};
   let way = 0, touched = 0;
 
-  const poseOf = ({ x, y, z }) => {
-    const dx = x - middle.x, dy = y - middle.y, dz = z - middle.z, far = Math.hypot(dx, dy, dz);
-    return { turn: Math.atan2(dx, dz), tilt: Math.asin(dy / far), far };
+  const poseOf = (from, { x, y, z }) => {
+    const dx = from.x - x, dy = from.y - y, dz = from.z - z, far = Math.hypot(dx, dy, dz);
+    return { turn: Math.atan2(dx, dz), tilt: Math.asin(dy / far), far, x, y, z };
   };
   const setMode = (next) => {
     mode = next;
@@ -69,7 +73,7 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
   // Take over from wherever the camera is now.
   const grab = () => {
     setMode('free');
-    pose = poseOf(camera.position);
+    pose = poseOf(camera.position, pose);
     goal = { ...pose };
   };
   // Distant views stay higher up, so that the hills do not hide the town.
@@ -77,6 +81,13 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
     goal.turn += turn;
     goal.far = clamp(goal.far * zoom, NEAREST, FARTHEST);
     goal.tilt = clamp(goal.tilt + tilt, lerp(-0.05, 0.25, smoothstep(170, 270, goal.far)), STEEPEST);
+  };
+  // Move over the town: metres to the right and ahead, as the camera sees it.
+  const slide = (right, ahead) => {
+    const s = Math.sin(pose.turn), c = Math.cos(pose.turn);
+    goal.x = clamp(goal.x + right * c - ahead * s, LOOK.west, LOOK.east);
+    goal.z = clamp(goal.z - right * s - ahead * c, LOOK.north, LOOK.south);
+    goal.y = Math.max(middle.y, terrainHeight(goal.x, goal.z) + 4);
   };
 
   // Any input anywhere on the page counts as interest.
@@ -89,9 +100,9 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
   }, { passive: true });
   view.addEventListener('pointerdown', (e) => {
     if (!active()) return;
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, slides: e.button === 2 });
     // Over roofs and hills the camera is lifted: go on from the height that is seen, so a drag works at once.
-    if (mode === 'free') goal.tilt = Math.max(goal.tilt, poseOf(camera.position).tilt);
+    if (mode === 'free') goal.tilt = Math.max(goal.tilt, poseOf(camera.position, pose).tilt);
     try { view.setPointerCapture(e.pointerId); } catch { /* optional */ }
   });
   const spread = () => {
@@ -101,14 +112,19 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
   view.addEventListener('pointermove', (e) => {
     const f = fingers.get(e.pointerId);
     if (!f || !active()) return;
-    const dx = e.clientX - f.x, dy = e.clientY - f.y, two = fingers.size > 1, before = two && spread();
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, count = fingers.size, before = count > 1 && spread();
     if (mode !== 'free') {
       if (Math.hypot(dx, dy) < 5) return;       // a click, not a drag
       grab();
     }
     f.x = e.clientX; f.y = e.clientY;
-    aim((-dx * 0.005) / fingers.size, (dy * 0.004) / fingers.size, two ? before / spread() : 1);
+    if (count === 1 && !f.slides) return aim(-dx * 0.005, dy * 0.004, 1);
+    // The ground follows the hand.
+    const metres = (2 * pose.far * Math.tan((camera.fov * Math.PI) / 360)) / view.clientHeight / count;
+    slide(-dx * metres, (dy * metres) / Math.max(0.35, Math.sin(pose.tilt)));
+    if (count > 1) aim(0, 0, before / spread());
   });
+  view.addEventListener('contextmenu', (e) => { if (active()) e.preventDefault(); });
   for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, (e) => fingers.delete(e.pointerId));
 
   return {
@@ -124,11 +140,16 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
       fingers.clear();
       setMode('first');
     },
-    update(time, dt) {
+    // side and ahead come from the keys: -1, 0 or 1, or more to go faster.
+    update(time, dt, side = 0, ahead = 0) {
       // First view: drift slowly over the bay.
       const tall = camera.aspect < 1, a = 0.27 + Math.sin(time * 0.05) * 0.2, r = tall ? 200 : 158;
       middle.set(TOWN.x + 6, tall ? 14 : 23, TOWN.z);
-      const first = poseOf(spot.set(TOWN.x + Math.sin(a) * r, 17, TOWN.z + Math.cos(a) * r));
+      const first = poseOf(spot.set(TOWN.x + Math.sin(a) * r, 17, TOWN.z + Math.cos(a) * r), middle);
+      if (side || ahead) {
+        if (mode !== 'free') grab();
+        slide(side * pose.far * 0.45 * dt, ahead * pose.far * 0.45 * dt);
+      }
       if (mode === 'free' && performance.now() - touched > REST * 1000) this.back();
       if (mode === 'free') {
         const ease = calm ? 1 : 1 - Math.exp(-dt * 9);
@@ -140,9 +161,12 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
         for (const k in first) pose[k] = t < 1 ? lerp(start[k], first[k], t) : first[k];
         if (mode === 'back' && t === 1) setMode('first');
       }
-      const flat = Math.cos(pose.tilt) * pose.far, x = middle.x + Math.sin(pose.turn) * flat, z = middle.z + Math.cos(pose.turn) * flat;
-      camera.position.set(x, Math.max(middle.y + Math.sin(pose.tilt) * pose.far, skyline(x, z) + 4), z);
-      camera.lookAt(middle);
+      // Where the land ends, the camera comes closer instead of leaving it.
+      const s = Math.sin(pose.turn), c = Math.cos(pose.turn);
+      const room = Math.min((s > 0 ? LAND.east - pose.x : pose.x - LAND.west) / Math.abs(s), (c > 0 ? LAND.south - pose.z : pose.z - LAND.north) / Math.abs(c));
+      const flat = Math.min(Math.cos(pose.tilt) * pose.far, room), x = pose.x + s * flat, z = pose.z + c * flat;
+      camera.position.set(x, Math.max(pose.y + Math.tan(pose.tilt) * flat, skyline(x, z) + 4), z);
+      camera.lookAt(pose.x, pose.y, pose.z);
     },
   };
 }

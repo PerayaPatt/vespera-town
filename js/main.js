@@ -108,13 +108,15 @@ function canStep(x, z, y, distance) {
   const next = walkHeight(x, z);
   return next > 0.35 && Math.abs(next - y) < STEP + 0.95 * distance && !isBlocked(x, z) && !hitsPost(x, z);
 }
+const key = (...names) => names.some((n) => keys.has(n));
+const keySide = () => key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft');
+const keyAhead = () => key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown');
+const isFast = () => key('ShiftLeft', 'ShiftRight');
 function walk(dt) {
-  const key = (...names) => names.some((n) => keys.has(n));
-  let side = (key('KeyD', 'ArrowRight') ? 1 : 0) - (key('KeyA', 'ArrowLeft') ? 1 : 0) + stick.x;
-  let ahead = (key('KeyW', 'ArrowUp') ? 1 : 0) - (key('KeyS', 'ArrowDown') ? 1 : 0) + stick.z;
+  let side = keySide() + stick.x, ahead = keyAhead() + stick.z;
   const size = Math.hypot(side, ahead);
   if (size > 1) { side /= size; ahead /= size; }
-  const speed = key('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.z) > 0.96 ? RUN : WALK;
+  const speed = isFast() || Math.hypot(stick.x, stick.z) > 0.96 ? RUN : WALK;
   const s = Math.sin(state.yaw), c = Math.cos(state.yaw), ease = 1 - Math.exp(-dt * 10);
   move.x += ((side * c - ahead * s) * speed - move.x) * ease;
   move.z += ((-side * s - ahead * c) * speed - move.z) * ease;
@@ -159,13 +161,12 @@ function openMap() {
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyB' && !map.isOpen) return firstView();
-  if (!state.walking) return;
-  if (e.code === 'KeyM' && !e.repeat) return map.isOpen ? map.close() : openMap();
+  if (state.walking && e.code === 'KeyM' && !e.repeat) return map.isOpen ? map.close() : openMap();
   if (map.isOpen) return;
   if (e.target.id === 'hour' && e.code.startsWith('Arrow')) return;
   if (/^(Arrow|Key[WASD]$)/.test(e.code)) e.preventDefault();
   keys.add(e.code);
-  if (e.code === 'KeyF' && !e.repeat) setAuto(!state.auto);
+  if (state.walking && e.code === 'KeyF' && !e.repeat) setAuto(!state.auto);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -247,7 +248,10 @@ function step(dt) {
     camera.position.set(state.x, state.eye, state.z);
     camera.rotation.set(state.pitch, state.yaw, 0);
     map.update(state);
-  } else orbit.update(state.time, dt);
+  } else {
+    const pace = isFast() ? 2 : 1;
+    orbit.update(state.time, dt, keySide() * pace, keyAhead() * pace);
+  }
   if (state.auto) setHour(state.hour + dt * 0.12);
   uniforms.uTime.value = state.time;
   boats.update(state.time);

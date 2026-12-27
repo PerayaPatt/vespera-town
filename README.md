@@ -15,7 +15,9 @@ Built with [Three.js](https://threejs.org). Everything is static: no build step 
 | Let time pass | Play button or F | Play button |
 | Full map, click a place to go there | M or click the small map | Tap the small map |
 | Back to the first view | "First view" button or B | "First view" button |
-| Turn and zoom the whole town, before you walk in | Drag, mouse wheel | Drag, pinch |
+| Turn the whole town, before you walk in | Drag | Drag with one finger |
+| Move over the town | Drag with the right button, WASD or arrow keys, Shift to go faster | Drag with two fingers |
+| Zoom | Mouse wheel | Pinch |
 
 ## Install it as an app
 
@@ -49,7 +51,7 @@ Then open http://localhost:8000. No internet connection is needed: Three.js and 
 | `js/sky.js` | Sky, sun, moon, clouds and sea |
 | `js/lights.js` | Night lighting |
 | `js/map.js` | Small map and full map |
-| `js/orbit.js` | First view, turning and zooming the whole town |
+| `js/orbit.js` | First view, and turning, moving over and zooming the whole town |
 | `js/app.js` | "Install app" button, and which files to keep for use without internet |
 | `js/util.js` | Random numbers, noise and the mesh builder |
 | `sw.js` | Opens the town from the kept files when there is no internet |
