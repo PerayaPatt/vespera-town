@@ -6,11 +6,12 @@ export const TOWN = { x: 2, z: -58 };                    // rough middle, used t
 export const PIER = { x: 55, z: -27, turn: -0.42, from: -1, to: 37, half: 2.2, y: 2.44 };   // a little above the quay
 export const CATHEDRAL = { x: -67, z: -81, turn: 0.56 };
 export const VIEWPOINT = { x: 214, z: -24, y: 47, r: 8 };
-export const LIGHTHOUSE = { x: -184, z: -16, y: 21, r: 8 };
+export const HILLTOP = { x: -184, z: -16, y: 21, r: 8 };      // above the beach, next to the lighthouse
+export const LIGHTHOUSE = { x: -175, z: -11, y: 21, r: 8 };   // see layWestSide()
 export const HAMLET = { x: -40, z: -214, r: 10 };
 export const SUMMIT = { x: 30, z: -400, y: 90, r: 6 };    // viewpoint on the mountain
 export const NORTH = -440;                                // visitors cannot walk further north
-const SPOTS = [VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT];    // round places with level ground
+const SPOTS = [VIEWPOINT, HILLTOP, HAMLET, SUMMIT];    // round places with level ground
 
 // Turn a local offset (sideways, forward) into a world position.
 export const fromFrame = (o, across, along) => [
@@ -58,14 +59,21 @@ const SHORE = [
 // and a wider bay between them. See layEastSide().
 const EAST_SIDE = [[243, 25], [255, 17], [257, 4], [268, -3], [281, -3], [291, -12], [292, -27], [299, -42], [312, -50], [325, -47], [333, -38], [345, -40], [354, -52], [358, -70], [370, -86], [388, -95], [406, -96], [417, -86], [430, -88], [438, -98]];
 const COVES = [[303, -46, 15], [382, -90, 18]];        // x, z, size: here the cliffs give way to a beach
-let shore = SHORE;
+// The west coast up to the inlet at [-138, -67]: far headlands and bays, a sandy beach and the slim point with the
+// lighthouse. See layWestSide().
+const WEST_SIDE = [[-1100, -110], [-1010, -92], [-935, -88], [-875, -70], [-830, -58], [-790, -70], [-745, -74], [-706, -58], [-676, -50], [-650, -60], [-622, -68], [-590, -58], [-566, -46], [-540, -48], [-520, -62], [-496, -66], [-476, -56], [-455, -52], [-432, -62], [-414, -72], [-392, -76], [-372, -88], [-346, -93], [-322, -92], [-311, -84], [-304, -73], [-297, -63],
+  [-287, -62], [-272, -60], [-255, -57], [-240, -52], [-227, -46], [-217, -39], [-207, -33], [-200, -28], [-198, -18], [-199, -7], [-196, 3], [-190, 13], [-182, 21], [-170, 25], [-165, 19], [-164, 9], [-159, -1], [-159, -14], [-154, -27], [-153, -42], [-148, -54]];
+const BEACH = [[-294, -56], [-272, -53], [-253, -50], [-237, -45], [-224, -39], [-213, -32], [-201, -24], [-196, -29], [-198, -41], [-207, -53], [-220, -64], [-235, -73], [-252, -79], [-270, -83], [-287, -81]];
+let shore = SHORE, beach = [];
 
 const bump = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s));
 const wobble = (x, z) => noise(x * 0.035, z * 0.035) * 8 + noise(x * 0.11 + 9, z * 0.11) * 2.5;
 // Distance from the water: more than 0 on land.
 export function landDistance(x, z) {
-  return polygonDepth(shore, x, z) + wobble(x, z) * smoothstep(100, 128, Math.abs(x)) * 0.5;
+  return polygonDepth(shore, x, z) + wobble(x, z) * smoothstep(100, 128, Math.abs(x)) * 0.5 * (1 - 0.8 * sandAt(x, z, 12));
 }
+// 1 on the beach, 0 more than "soft" metres away from it.
+export const sandAt = (x, z, soft = 3) => smoothstep(-soft, 0, polygonDepth(beach, x, z));
 
 // ---------- Hills ----------
 // The hill of the town: a high western headland, a ravine down to the harbour and a lower eastern ridge.
@@ -243,7 +251,7 @@ lane('north road', 1.9, [[23, -99], [20, -111], [22, -122], [26, -136], [19, -14
 lane('harbour ramp', 1.7, [[58, -35], [70, -34], [82, -41], [84, -54], [73, -60]]);
 lane('terrace stair', 1.5, [[67, -64], [69, -84], [65, -111]]);
 lane('to the lookout', 1.7, [[82, -42], [97, -44], [106, -60], [118, -80], [138, -92], [166, -98], [190, -90], [208, -74], [207, -55], [227, -43], [VIEWPOINT.x, VIEWPOINT.z]], { country: true, y1: VIEWPOINT.y });
-lane('to the lighthouse', 1.6, [[-90, -55], [-104, -60], [-122, -70], [-146, -84], [-168, -90], [-183, -78], [-178, -54], [LIGHTHOUSE.x + 1, LIGHTHOUSE.z - 1]], { country: true, y1: LIGHTHOUSE.y });
+lane('to the lighthouse', 1.6, [[-90, -55], [-104, -60], [-122, -70], [-146, -84], [-168, -90], [-183, -78], [-178, -54], [HILLTOP.x + 1, HILLTOP.z - 1]], { country: true, y1: HILLTOP.y });
 HAMLET.y = LANES.find((p) => p.name === 'north road').samples.at(-1).y;
 
 // ---------- Ground ----------
@@ -352,6 +360,35 @@ export function layEastSide() {
     if (!part) return;
     const k = j * xs.length + i, y = groundHeight(x, z), low = Math.max(...COVES.map(([cx, cz, size]) => bump(x, z, cx, cz, size)));
     h[k] = lerp(h[k], y > 0 ? y * (1 - 0.8 * low) : y, part);
+  }));
+}
+
+// ---------- West coast ----------
+// It is laid at the same time as the east side, for the same reason.
+export function layWestSide() {
+  const more = [];
+  for (let x = -254, step = 4; x > -1010; x -= step, step *= 1.05) if (GRID.xs.every((v) => Math.abs(v - x) > 1.5)) more.push(x);
+  refine(more, []);
+  const { xs, zs, h } = GRID;
+  shore = [...WEST_SIDE, ...shore.slice(shore.findIndex((p) => p[0] === -138))];
+  beach = BEACH;
+  SPOTS.push(LIGHTHOUSE);
+  lane('along the point', 1.6, [[HILLTOP.x + 1, HILLTOP.z - 1], [-181, -12.5], [LIGHTHOUSE.x - 1, LIGHTHOUSE.z]], { country: true, trail: true, y1: LIGHTHOUSE.y });
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    if (x > -118 || z < -255) return;
+    const inland = landDistance(x, z), behind = Math.max(0, -polygonDepth(beach, x, z)), k = j * xs.length + i;
+    // Behind the beach and the point, only the ground near the coast changes. Further west the whole slope follows the new shore.
+    const near = lerp(smoothstep(60, 35, Math.min(inland, behind)), 1, smoothstep(-300, -360, x));
+    const part = near * smoothstep(-118, -128, x) * smoothstep(-255, -200, z);
+    if (!part) return;
+    let y;
+    if (inland < 0) y = Math.max(-11, Math.max(inland, -4) * 0.32 + Math.min(0, inland + 4) * lerp(0.32, 0.12, smoothstep(40, 10, behind)));
+    else {
+      // Sand rises slowly from the water. The hill begins behind it, with an easy slope.
+      const sand = 2.5 * (1 - Math.exp(-inland / 14)) * smoothstep(12, 2, behind);
+      y = levelled(x, z, Math.max(sand, wildHeight(x, z, Math.min(inland, behind * lerp(0.45, 1, smoothstep(10, 45, behind))))));
+    }
+    h[k] = lerp(h[k], y, part);
   }));
 }
 

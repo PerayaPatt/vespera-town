@@ -15,7 +15,7 @@ const LAND = { west: -372, east: 384, north: -432, south: 324 };      // where t
 
 // Height of the hills, houses and trees for every few metres. It is widened and smoothed,
 // so the camera glides over things instead of through them.
-function buildSkyline(town, plants) {
+function buildSkyline(buildings, plants) {
   const CELL = 6, X = LAND.west, Z = LAND.north, W = (LAND.east - X) / CELL, D = (LAND.south - Z) / CELL, wide = 3;
   let tops = new Float32Array(W * D);
   const raise = (x0, x1, z0, z1, y) => {
@@ -24,8 +24,7 @@ function buildSkyline(town, plants) {
     }
   };
   for (let x = X; x < X + W * CELL; x += 3) for (let z = Z; z < Z + D * CELL; z += 3) raise(x, x, z, z, terrainHeight(x, z));
-  const p = town.attributes.position.array;
-  for (let i = 0; i < p.length; i += 9) {
+  for (const { attributes: { position: { array: p } } } of buildings) for (let i = 0; i < p.length; i += 9) {
     raise(Math.min(p[i], p[i + 3], p[i + 6]), Math.max(p[i], p[i + 3], p[i + 6]), Math.min(p[i + 2], p[i + 5], p[i + 8]), Math.max(p[i + 2], p[i + 5], p[i + 8]), Math.max(p[i + 1], p[i + 4], p[i + 7]));
   }
   const m = new THREE.Matrix4(), box = new THREE.Box3();
@@ -55,8 +54,8 @@ function buildSkyline(town, plants) {
 }
 
 // calm: the visitor prefers less motion. active(): is this view on screen now?
-export function buildOrbit(camera, view, town, plants, calm, active) {
-  const skyline = buildSkyline(town, plants);
+export function buildOrbit(camera, view, buildings, plants, calm, active) {
+  const skyline = buildSkyline(buildings, plants);
   const middle = new THREE.Vector3(), spot = new THREE.Vector3(), fingers = new Map();
   let mode = 'first';                       // 'first', 'free' or 'back'
   // turn and tilt in radians, far in metres, and x, y, z of the point that the camera looks at

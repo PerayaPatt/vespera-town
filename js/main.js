@@ -34,7 +34,7 @@ const solid = (geometry) => {
 const town = solid(buildTown());
 const plants = buildPlants(material, touch);      // also lays the mountain trail, so the ground is drawn after it
 solid(buildTerrain());
-solid(buildTrail());
+const trail = solid(buildTrail());
 scene.add(plants);
 const boats = buildBoats(material), birds = buildBirds();
 scene.add(boats.group, birds.mesh);
@@ -139,7 +139,7 @@ function walk(dt) {
 
 // ---------- Input ----------
 const view = $('view');
-const orbit = buildOrbit(camera, view, town.geometry, plants, calm, () => !state.walking);
+const orbit = buildOrbit(camera, view, [town.geometry, trail.geometry], plants, calm, () => !state.walking);
 const look = (dx, dy, k) => {
   state.yaw -= dx * k;
   state.pitch = clamp(state.pitch - dy * k, -1.4, 1.4);

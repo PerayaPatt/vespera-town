@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, layEastSide, layTrail } from './layout.js';
+import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, nearLanes, polygonDepth, sandAt, layEastSide, layWestSide, layTrail } from './layout.js';
 
 let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -12,7 +12,7 @@ export function buildTerrain() {
   const { xs, zs, h } = GRID, n = xs.length, b = new Builder();
   const grass = ['#8fae58', '#7da24f', '#a0b663', '#6f9549'].map(rgb), forest = rgb('#4f7a45');
   const paving = ['#cdbb97', '#c2ae88', '#d6c6a3', '#b9a47e'].map(rgb);
-  const rock = rgb('#9b8d7b'), rockDark = rgb('#7f7468'), sand = rgb('#ecd6a2'), pale = rgb('#c9c3b8');
+  const rock = rgb('#9b8d7b'), rockDark = rgb('#7f7468'), sand = rgb('#ecd6a2'), wet = rgb('#d3b885'), pale = rgb('#c9c3b8');
   const mix = (a, c, t) => a.map((v, i) => lerp(v, c[i], t));
   const color = (p, q, r) => {
     const cx = (p[0] + q[0] + r[0]) / 3, cy = (p[1] + q[1] + r[1]) / 3, cz = (p[2] + q[2] + r[2]) / 3;
@@ -25,6 +25,8 @@ export function buildTerrain() {
     c = mix(c, pale, smoothstep(120, 190, cy + noise(cx * 0.03, cz * 0.03) * 30));
     c = mix(c, R.chance(0.5) ? rock : rockDark, smoothstep(0.2, 0.36, slope));
     c = mix(c, sand, smoothstep(1.9, 1.3, cy) * smoothstep(0.3, 0.12, slope));
+    const onBeach = smoothstep(0.35, 0.65, sandAt(cx, cz) + noise(cx * 0.3, cz * 0.3) * 0.5) * smoothstep(0.3, 0.15, slope);
+    if (onBeach) c = mix(c, mix(shade(sand, 0.96 + noise(cx * 0.2, cz * 0.2) * 0.06), wet, smoothstep(1, 0.3, cy)), onBeach);
     // Yards between the houses are earth and stone, with some green left over.
     if (Math.abs(cx) < 125 && cz > -170 && cy > 1.8) {
       const near = pathDistance(cx, cz), yard = noise(cx * 0.13, cz * 0.13 + 30);
@@ -32,16 +34,16 @@ export function buildTerrain() {
     }
     return shade(c, 0.95 + 0.09 * R.next());
   };
-  // Nudge the corners at random so the ground shows loose facets, not a grid. Beside lanes they stay, or the ground could rise through the paving.
+  // Nudge the corners at random so the ground shows loose facets, not a grid. Beside lanes and squares they stay, or the ground could rise through the paving.
   const last = GRID.farZ.at(-1), corners = new Map();
   const at = (i, j) => {
     const key = j * n + i;
     if (corners.has(key)) return corners.get(key);
     let x = xs[i], z = zs[j], y = h[key];
-    if (j > last + 1 && j < zs.length - 1 && i && i < n - 1 && y > 0.8) {
+    if (j > last + 1 && j < zs.length - 1 && i && i < n - 1 && (y > 0.8 || sandAt(x, z))) {
       const step = Math.min(xs[i + 1] - x, x - xs[i - 1]) * 0.36, stepZ = Math.min(step, (zs[j + 1] - z) * 0.36, (z - zs[j - 1]) * 0.36);
       const nx = x + R.range(-step, step), nz = z + R.range(-stepZ, stepZ);
-      if (!nearLanes(x, z).some((p) => p.d < p.path.half + 3) && [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, c]) => !squareAt(nx + a, nz + c))) { x = nx; z = nz; y = terrainHeight(x, z); }
+      if (!nearLanes(x, z).some((p) => p.d < p.path.half + 4) && SQUARES.every((s) => polygonDepth(s.outline, x, z) < -4)) { x = nx; z = nz; y = terrainHeight(x, z); }
     }
     corners.set(key, [x, y, z]);
     return corners.get(key);
@@ -140,7 +142,7 @@ export function buildPlants(material, small) {
   const free = (x, z, gap) => {
     if (squareAt(x, z) || terrainHeight(x, z) < 2.3 || isBlocked(x, z, 1.8)) return false;
     if (Math.hypot(x - VIEWPOINT.x, z - VIEWPOINT.z) < VIEWPOINT.r + 1.7) return false;
-    if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 7) return false;
+    if (Math.hypot(x - HILLTOP.x, z - HILLTOP.z) < 7) return false;
     return pathDistance(x, z).d > gap;
   };
   // The slope below the lookout stays low so the view of the town is open.
@@ -243,11 +245,12 @@ export function buildPlants(material, small) {
   put('rock', -41, 13.5, 1.5, { y: 1.2 });
   put('rock', -42.3, 13.7, 1.3, { y: 0.95, tint: 0.9 });
 
-  // The east side of the lookout hill and the mountain trail come last.
+  // The east side of the lookout hill, the west coast and the mountain trail come last.
   // Plants on the trail make way, and so do firs that would hide the town from its viewpoint.
   const all = Object.values(lists).flat();
   for (const t of all) t.y -= terrainHeight(t.x, t.z);
   layEastSide();
+  layWestSide();
   layTrail();
   for (const t of all) t.y += terrainHeight(t.x, t.z);
   // The new land has its own numbers, so nothing else changes. The rocks of the old bay go.
@@ -256,6 +259,14 @@ export function buildPlants(material, small) {
   lists.rock = lists.rock.filter((t) => !isNewLand(t.x, t.z) || landDistance(t.x, t.z) < 4);
   countryside(320, 230, 356, -100, 25, isNewLand);
   shoreRocks(2400, 238, 365, -90, 30);
+  // The west coast gets new rocks, and a few trees and bushes behind the beach.
+  // What stood on the new sand, in the new water or beside the new place of the lighthouse goes.
+  const stays = (x, z) => terrainHeight(x, z) > 2.3 && !sandAt(x, z) && Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 9;
+  lists.rock = lists.rock.filter((t) => t.x > -138);
+  for (const kind in lists) lists[kind] = lists[kind].filter((t) => t.x > -138 || stays(t.x, t.z));
+  shoreRocks(3400, -345, -138, -130, 40);
+  const old = [lists.cypress, lists.pine, lists.olive, lists.bush].flat();
+  countryside(260, -335, -190, -130, 0, (x, z) => stays(x, z) && sandAt(x, z, 40) > 0 && !old.some((t) => Math.hypot(t.x - x, t.z - z) < 3));
   R = numbers;
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const inTheWay = (kind, t) => {

@@ -676,15 +676,16 @@ function farms() {
     house(fx, terrainHeight(fx, fz) + 0.2, fz, turn, R.range(7, 9.5), 7, 2, { roofKind: R.pick(['gable', 'hip']), foot: 5 });
   }
 }
-// Drawn on its own, after layTrail() in layout.js.
+// Drawn on its own, after layWestSide() and layTrail() in layout.js.
 export function buildTrail() {
   b = new Builder();
   lanes(true);
   viewFloor(SUMMIT);
+  lighthouse();
   return b.geometry();
 }
 export function buildTown() {
-  cathedral(); watchTower(); fountain(); lighthouse();
+  cathedral(); watchTower(); fountain();
   townHouses(); looseHouses(); farms();
   squares(); lanes(); cafes(); walls();
   harbour(); streetLife(); lookout();
