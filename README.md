@@ -1,4 +1,4 @@
-# Vespera City
+# Vespera Town
 
 A small low-poly seaside town you can walk through in the browser, from day to night.
 Built with [Three.js](https://threejs.org). Everything is static: no build step and no server code.
@@ -32,7 +32,7 @@ Then open http://localhost:8000. An internet connection is needed, because Three
 |---|---|
 | `index.html` | Page, styles, buttons and the Three.js version |
 | `js/main.js` | Scene setup, walking, input and the main loop |
-| `js/layout.js` | Town plan: shore, hills, squares, streets and ground height |
+| `js/layout.js` | Town plan: shore, hills, squares, streets, ground height and what blocks the way |
 | `js/town.js` | Houses, cathedral, harbour, lamps and cafes |
 | `js/nature.js` | Terrain, trees, rocks, boats and birds |
 | `js/sky.js` | Sky, sun, moon, clouds and sea |

@@ -1,7 +1,7 @@
 // Puts the world together, moves the visitor, and runs the controls.
 import * as THREE from 'three';
 import { clamp, lerp } from './util.js';
-import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, LANES, laneAt, fromFrame, walkHeight, isBlocked } from './layout.js';
+import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, LANES, laneAt, fromFrame, walkHeight, isBlocked, hitsPost } from './layout.js';
 import { uniforms, bakeLights, makeMaterial, makeHalos } from './lights.js';
 import { buildTown } from './town.js';
 import { buildTerrain, buildPlants, buildBoats, buildBirds } from './nature.js';
@@ -98,7 +98,7 @@ function leaveTown() {
 function canStep(x, z, y, distance) {
   if (Math.abs(x) > 330 || z < -330) return false;
   const next = walkHeight(x, z);
-  return next > 0.35 && Math.abs(next - y) < 0.35 + 0.95 * distance && !isBlocked(x, z);
+  return next > 0.35 && Math.abs(next - y) < 0.35 + 0.95 * distance && !isBlocked(x, z) && !hitsPost(x, z, next);
 }
 function walk(dt) {
   const key = (...names) => names.some((n) => keys.has(n));

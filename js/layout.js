@@ -3,7 +3,7 @@
 import { clamp, lerp, noise, smoothstep } from './util.js';
 
 export const TOWN = { x: 2, z: -58 };                    // rough middle, used to aim the camera
-export const PIER = { x: 55, z: -27, turn: -0.42, from: -1, to: 37, half: 2.2, y: 2.4 };
+export const PIER = { x: 55, z: -27, turn: -0.42, from: -1, to: 37, half: 2.2, y: 2.44 };   // a little above the quay
 export const CATHEDRAL = { x: -67, z: -81, turn: 0.56 };
 export const VIEWPOINT = { x: 214, z: -24, y: 47, r: 8 };
 export const LIGHTHOUSE = { x: -184, z: -16, y: 21, r: 8 };
@@ -320,15 +320,23 @@ export function terrainHeight(x, z) {
 }
 
 // ---------- Walking surface ----------
+// Round floors that stand a little above the ground: the lookout and the foot of the lighthouse.
+const FLOORS = [[VIEWPOINT, VIEWPOINT.r], [LIGHTHOUSE, 4.9]];
+// The wide step around the cathedral.
+const onChurchStep = (x, z) => {
+  const [across, along] = intoFrame(CATHEDRAL, x, z);
+  return Math.abs(across) < 11.5 && Math.abs(along - 1) < 18;
+};
 export function walkHeight(x, z) {
+  for (const [o, r] of FLOORS) if (Math.hypot(x - o.x, z - o.z) < r) return o.y + 0.15;
   const s = squareAt(x, z);
-  if (s) return s.y;
-  let best = null;
-  for (const p of nearLanes(x, z)) if (p.d < p.path.half + 0.05 && (!best || p.d < best.d)) best = p;
-  if (best) return best.y;
+  if (s) return s.name === 'cathedral' && onChurchStep(x, z) ? s.y + 0.3 : s.y;
+  // Where lanes meet, the older one keeps its paving. Near its edge the floor slopes to the other lane.
+  const [a, c] = nearLanes(x, z).filter((p) => p.d < p.path.half + 0.05).sort((p, q) => LANES.indexOf(p.path) - LANES.indexOf(q.path));
+  const inside = (p, width) => clamp((p.path.half - p.d) / width, 0, 1);
+  if (a) return c ? lerp(c.y, a.y, Math.max(inside(a, 0.8), 1 - inside(c, 0.5))) : a.y;
   const [across, along] = intoFrame(PIER, x, z);
   if (along > PIER.from && along < PIER.to && Math.abs(across) < PIER.half) return PIER.y;
-  if (Math.hypot(x - VIEWPOINT.x, z - VIEWPOINT.z) < VIEWPOINT.r) return VIEWPOINT.y + 0.15;
   return terrainHeight(x, z);
 }
 
@@ -343,6 +351,21 @@ export function isBlocked(x, z, radius = 0.35) {
     const dx = x - o.x, dz = z - o.z, far = o.reach + radius;
     if (Math.abs(dx) > far || Math.abs(dz) > far) continue;
     if (Math.abs(dx * o.c - dz * o.s) < o.hw + radius && Math.abs(dx * o.s + dz * o.c) < o.hd + radius) return true;
+  }
+  return false;
+}
+// Small round things people bump into: posts, pots, chairs and tree trunks.
+// They are kept apart from `solids`, which also decides where things get built.
+export const posts = new Map();
+export function addPost(x, z, r, top = Infinity) {
+  const key = cellKey(x, z);
+  if (!posts.has(key)) posts.set(key, []);
+  posts.get(key).push({ x, z, r, top });
+}
+// `feet` is the floor height there. Things that hardly rise above it, like rocks under the pier, do not count.
+export function hitsPost(x, z, feet = walkHeight(x, z)) {
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    for (const o of posts.get(cellKey(x + i * CELL, z + j * CELL)) ?? []) if (o.top > feet + 0.4 && Math.hypot(x - o.x, z - o.z) < o.r + 0.3) return true;
   }
   return false;
 }

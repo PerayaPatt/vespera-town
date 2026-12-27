@@ -1,13 +1,14 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked } from './layout.js';
+import { GRID, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, addPost } from './layout.js';
 
-const R = makeRandom(7);
+const R = makeRandom(1416831465);             // another number gives other places for the plants
 const TAU = Math.PI * 2;
 
 // ---------- Terrain ----------
 export function buildTerrain() {
+  const R = makeRandom(7);                    // its own numbers, so changes to the ground never move the plants
   const { xs, zs, h } = GRID, n = xs.length, b = new Builder();
   const grass = ['#8fae58', '#7da24f', '#a0b663', '#6f9549'].map(rgb), forest = rgb('#4f7a45');
   const paving = ['#cdbb97', '#c2ae88', '#d6c6a3', '#b9a47e'].map(rgb);
@@ -38,7 +39,8 @@ export function buildTerrain() {
     if (corners.has(key)) return corners.get(key);
     let x = xs[i], z = zs[j], y = h[key];
     if (j > last + 1 && j < zs.length - 1 && i && i < n - 1 && y > 0.8) {
-      const step = Math.min(xs[i + 1] - x, x - xs[i - 1]) * 0.36, nx = x + R.range(-step, step), nz = z + R.range(-step, step);
+      const step = Math.min(xs[i + 1] - x, x - xs[i - 1]) * 0.36, stepZ = Math.min(step, (zs[j + 1] - z) * 0.36, (z - zs[j - 1]) * 0.36);
+      const nx = x + R.range(-step, step), nz = z + R.range(-stepZ, stepZ);
       if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, c]) => !squareAt(nx + a, nz + c))) { x = nx; z = nz; y = terrainHeight(x, z); }
     }
     corners.set(key, [x, y, z]);
@@ -48,7 +50,8 @@ export function buildTerrain() {
     const a = at(i0, j0), c = at(i1, j0), d = at(i0, j1), e = at(i1, j1);
     if (Math.max(a[1], c[1], d[1], e[1]) < -9) return;                         // deep sea floor
     if ([a, c, d, e].every((p) => squareAt(p[0], p[2])) && a[1] < 0) return;   // under the quay
-    if ((i0 + j0) % 2) {
+    // Big cells that people can walk on are split the same way as in terrainHeight().
+    if ((i0 + j0) % 2 || (j1 <= last && zs[j1] > -330)) {
       b.tri(a, d, c, color(a, d, c));
       b.tri(d, e, c, color(d, e, c));
     } else {
@@ -121,7 +124,7 @@ export function buildPlants(material, small) {
   const slopeAt = (x, z) => Math.hypot(terrainHeight(x + 1.5, z) - terrainHeight(x - 1.5, z), terrainHeight(x, z + 1.5) - terrainHeight(x, z - 1.5)) / 3;
   const free = (x, z, gap) => {
     if (squareAt(x, z) || terrainHeight(x, z) < 2.3 || isBlocked(x, z, 1.8)) return false;
-    if (Math.hypot(x - VIEWPOINT.x, z - VIEWPOINT.z) < VIEWPOINT.r + 1) return false;
+    if (Math.hypot(x - VIEWPOINT.x, z - VIEWPOINT.z) < VIEWPOINT.r + 1.7) return false;
     if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 7) return false;
     return pathDistance(x, z).d > gap;
   };
@@ -139,8 +142,8 @@ export function buildPlants(material, small) {
     const kind = inView(x, z) ? 'bush' : wood > 0.25 ? R.pick(['pine', 'olive', 'pine', 'cypress']) : R.pick(['olive', 'olive', 'cypress', 'bush', 'bush']);
     put(kind, x, z, R.range(0.75, 1.35), { tint: R.range(0.85, 1.12) });
   }
-  // Rows of cypress beside the paths.
-  for (const [x0, z0, x1, z1] of [[116, -86, 160, -104], [-126, -78, -160, -95], [-16, -160, -24, -186]]) {
+  // Rows of cypress beside the paths and behind the houses of the north road.
+  for (const [x0, z0, x1, z1] of [[116, -86, 160, -104], [-126, -78, -160, -95], [-24, -160, -32, -186]]) {
     for (let t = 0; t <= 1; t += 0.09) {
       const x = lerp(x0, x1, t), z = lerp(z0, z1, t);
       if (terrainHeight(x, z) > 1.4 && pathDistance(x, z).d > 2.6) put('cypress', x, z, R.range(1, 1.35), { tall: 1.15 });
@@ -156,7 +159,7 @@ export function buildPlants(material, small) {
   }
   // Trees in the squares, then small gardens between the houses.
   for (const [x, z, kind, size] of [[-86, -91, 'cypress', 1.4], [-82, -101, 'cypress', 1.2], [-66, -104.5, 'cypress', 1.35], [-49, -91, 'pine', 0.8], [-41, -70, 'olive', 1.05], [-55, -51, 'olive', 0.95],
-    [-5, -78, 'olive', 1.15], [-12, -70, 'olive', 0.8], [61, -63, 'pine', 0.75], [72, -58, 'olive', 1], [22, -93, 'olive', 1.35], [-36, 7, 'olive', 1], [-32, -13, 'olive', 0.9], [-18, -38, 'olive', 1.1], [18, -48, 'olive', 0.95], [42, -49, 'olive', 1.1]]) {
+    [-5, -78, 'olive', 1.15], [-15.5, -73.75, 'olive', 0.8], [61, -63, 'pine', 0.75], [72, -58, 'olive', 1], [22, -93, 'olive', 1.35], [-36, 7, 'olive', 1], [-32, -13, 'olive', 0.9], [-21, -32.5, 'olive', 1.1], [22, -49.5, 'olive', 0.95], [42, -49, 'olive', 1.1]]) {
     if (!isBlocked(x, z, 0.7) && squareAt(x, z)) put(kind, x, z, size, { y: squareAt(x, z).y - 0.05 });
   }
   for (let i = 0; i < 900; i++) {
@@ -172,6 +175,19 @@ export function buildPlants(material, small) {
       if (free(x, z, 3)) { put('vine', x, z, 1, { tint: R.range(0.88, 1.1) }); lists.vine.at(-1).turn = turn; }
     }
   }
+  // Trees that landed among the vines or on top of another tree move to the nearest free spot.
+  const trees = [lists.cypress, lists.pine, lists.olive, lists.bush].flat().filter((t) => !squareAt(t.x, t.z));
+  const close = (list, t, x, z, gap) => list.some((o) => o !== t && Math.hypot(o.x - x, o.z - z) < gap);
+  const moveAway = (t) => {
+    for (let r = 1; r < 30; r++) for (let a = 0; a < TAU; a += TAU / 16) {
+      const x = t.x + Math.sin(a) * r, z = t.z + Math.cos(a) * r;
+      if (!free(x, z, 3.2) || isBlocked(x, z, 4) || close(lists.vine, t, x, z, 2.5) || close(trees, t, x, z, 2.5)) continue;
+      Object.assign(t, { x, z, y: terrainHeight(x, z) - 0.1 });
+      return;
+    }
+  };
+  for (const t of trees) if (close(lists.vine, t, t.x, t.z, 1.6) || close(trees, t, t.x, t.z, 0.8)) moveAway(t);
+
   // Wild flowers along the paths and on the lookout hill.
   const petals = ['#ffd95e', '#f58fb0', '#ffffff', '#b58be0', '#ff8a5c'].map((c) => rgb(c));
   for (let i = 0; i < 4200 * amount; i++) {
@@ -186,7 +202,9 @@ export function buildPlants(material, small) {
   for (let i = 0; i < 9000; i++) {
     const x = R.range(-250, 290), z = R.range(-130, 50), y = terrainHeight(x, z);
     if (squareAt(x, z) || y < -2.6 || y > 1.6 || slopeAt(x, z) < 0.42) continue;
-    put('rock', x, z, R.range(0.8, 2.6), { y: y - 0.2, tint: R.range(0.75, 1.1) });
+    const size = R.range(0.8, 2.6);
+    put('rock', x, z, size, { y: y - 0.2, tint: R.range(0.75, 1.1) });
+    addPost(x, z, size * 0.8, y - 0.2 + size * 0.7);
   }
   // Boulders at the foot of some quay walls, and the breakwater.
   for (const e of SQUARES[0].edges) {
@@ -202,6 +220,9 @@ export function buildPlants(material, small) {
     const x = lerp(arm[k][0], arm[k + 1][0], f) + R.range(-2.6, 2.6), z = lerp(arm[k][1], arm[k + 1][1], f) + R.range(-2.6, 2.6);
     put('rock', x, z, R.range(1, 2.3), { y: R.range(-0.8, 0.9), tint: R.range(0.8, 1.12) });
   }
+
+  // Trunks to bump into. A cypress is leafy down to the ground, so it is wider.
+  for (const [kind, r] of [['cypress', 0.7], ['pine', 0.27], ['olive', 0.22], ['fir', 0.3]]) for (const t of lists[kind]) addPost(t.x, t.z, r * t.size);
 
   const group = new THREE.Group(), forms = shapes();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -283,7 +304,7 @@ export function buildBoats(material) {
     }
   });
   // Resting in the little harbour and in the bay.
-  for (const [x, z, t, k] of [[-4, -10, 0.8, 'fishing'], [8, -27, 2, 'row'], [17, -28, 1.4, 'row'], [15, -12, 1.7, 'sail'], [-17, 2, -0.4, 'row'], [33, -29, 0.5, 'fishing'], [-8, 18, 1.2, 'sail'], [2, -22, 2.4, 'row'], [22, -18, 0.2, 'row'], [-22, 16, 2.9, 'fishing'], [124, -38, 0.6, 'row'], [136, -34, 1.9, 'sail'], [146, -60, 2.6, 'row'], [116, -20, -0.7, 'fishing']]) add(k, x, z, t);
+  for (const [x, z, t, k] of [[-4, -10, 0.8, 'fishing'], [8, -27, 2, 'row'], [17, -28, 1.4, 'row'], [15, -12, 1.7, 'sail'], [-17, 2, -0.4, 'row'], [33, -29, 0.5, 'fishing'], [-8, 18, 1.2, 'sail'], [2, -22, 2.4, 'row'], [22, -18, 0.2, 'row'], [-22, 16, 2.9, 'fishing'], [124, -38, 0.6, 'row'], [141, -28, 1.9, 'sail'], [146, -60, 2.6, 'row'], [116, -20, -0.7, 'fishing']]) add(k, x, z, t);
   // Sailing slow loops outside the harbour.
   for (const route of [{ x: 112, z: 44, rx: 42, rz: 26, speed: 0.018, phase: 0.4 }, { x: -120, z: 95, rx: 70, rz: 34, speed: -0.014, phase: 2 }, { x: 60, z: 150, rx: 130, rz: 40, speed: 0.012, phase: 4 }, { x: 142, z: -14, rx: 16, rz: 26, speed: -0.022, phase: 1 }]) add('sail', 0, 0, 0, route);
   const update = (time) => {

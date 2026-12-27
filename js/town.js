@@ -1,7 +1,7 @@
 // Builds the town: squares, lanes, houses, cathedral, harbour and street furniture.
 import { ShapeUtils, Vector2 } from 'three';
 import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util.js';
-import { SQUARES, LANES, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, landDistance, solids, addSolid, isBlocked, canBuild } from './layout.js';
+import { SQUARES, LANES, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild } from './layout.js';
 import { addLamp, halos } from './lights.js';
 
 const R = makeRandom(20);
@@ -89,6 +89,7 @@ function lanes() {
       for (let i = 9; i < samples.length - 6; i += 13) {
         const s = samples[i], [x, , z] = edge(s, i % 2 ? 1 : -1, 0), h = s.y;
         b.column(x, h - 0.4, z, 0.17, 0.13, 1.2, 5, '#8c7b63');
+        addPost(x, z, 0.17);
         b.box(x, h + 0.8, z, 0.24, 0.26, 0.24, '#fff0cf', 2);
         b.column(x, h + 1.06, z, 0.24, 0, 0.18, 4, IRON);
         addLamp(x, h, z, { power: 0.6, reach: 6.5, tall: 3, halo: 0.6, lampHeight: 0.95 });
@@ -99,9 +100,11 @@ function lanes() {
 
 // Stone walls where the ground drops or rises beside lanes and squares, wherever no house stands.
 function walls() {
+  let thick = 0.36;
   const piece = (x, z, turn, base, height, length) => {
+    thick = 0.74 - thick;                     // pieces overlap at the ends, so their faces must not line up
     b.at(x, base, z, turn, () => {
-      b.box(0, -1.2, 0, length, height + 1.2, 0.36, shade(STONE, 0.84 + 0.12 * R.next()));
+      b.box(0, -1.2, 0, length, height + 1.2, thick, shade(STONE, 0.84 + 0.12 * R.next()));
       b.box(0, height, 0, length + 0.04, 0.12, 0.48, '#e4d7bb');
     });
     addSolid(x, z, turn, length / 2, 0.18, 'wall');
@@ -139,6 +142,11 @@ function flowerPot(x, y, z, size = 1) {
     b.gem(x + Math.cos(a) * 0.28 * size, y + R.range(0.75, 1.05) * size, z + Math.sin(a) * 0.28 * size, 0.12 * size, c);
   }
 }
+// A pot on the ground. Pots on roof gardens need no collider.
+function streetPot(x, y, z, size) {
+  flowerPot(x, y, z, size);
+  addPost(x, z, 0.34 * size);
+}
 function lampPost(x, y, z, turn = 0, options) {
   b.at(x, y, z, turn, () => {
     b.column(0, 0, 0, 0.16, 0.1, 0.5, 6, IRON);
@@ -147,8 +155,10 @@ function lampPost(x, y, z, turn = 0, options) {
     b.column(0, 3.6, 0, 0.3, 0, 0.28, 4, IRON);
   });
   addLamp(x, y, z, options);
+  addPost(x, z, 0.16);
 }
 function bench(x, y, z, turn) {
+  for (const u of [-0.7, -0.35, 0, 0.35, 0.7]) addPost(...fromFrame({ x, z, turn }, u, 0), 0.27);
   b.at(x, y, z, turn, () => {
     b.box(0, 0.42, 0, 1.9, 0.08, 0.5, WOOD, 0, true);
     b.box(0, 0.62, -0.24, 1.9, 0.36, 0.07, WOOD, 0, true);
@@ -156,7 +166,8 @@ function bench(x, y, z, turn) {
   });
 }
 function cafeTable(x, y, z, color) {
-  b.at(x, y, z, R.range(0, TAU), () => {
+  const turn = R.range(0, TAU);
+  b.at(x, y, z, turn, () => {
     b.column(0, 0, 0, 0.05, 0.05, 2.5, 5, '#e8dfcc');
     b.column(0, 0.72, 0, 0.55, 0.55, 0.05, 8, '#f4ecd9');
     for (let i = 0; i < 8; i++) {
@@ -166,6 +177,7 @@ function cafeTable(x, y, z, color) {
       b.tri(p(a1, 1.5, 2.2), p(a0, 1.5, 2.2), [0, 2.75, 0], shade(c, 0.75));
     }
     for (const a of [0.4, 2.5, 4.6]) {
+      addPost(...fromFrame({ x, z, turn }, Math.sin(a) * 0.95, Math.cos(a) * 0.95), 0.25);
       b.at(Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95, a, () => {
         b.box(0, 0.42, 0, 0.42, 0.06, 0.42, WOOD, 0, true);
         b.box(0, 0.42, 0.2, 0.42, 0.5, 0.05, WOOD, 0, true);
@@ -301,7 +313,10 @@ function house(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot = 0.5
       }
     }
     if (shop) {                               // striped awning
-      const c = R.pick(AWNINGS), n = Math.round(w / 0.55), sw = (w - 0.4) / n, y0 = 3.05, y1 = 2.5, out = 1.5;
+      const c = R.pick(AWNINGS), n = Math.round(w / 0.55), sw = (w - 0.4) / n, out = 1.5;
+      // On a sloping street it hangs higher, so it stays above people's heads.
+      const ground = Math.max(...[-w / 2, 0, w / 2].map((u) => walkHeight(...fromFrame({ x, z, turn }, u, out)))) - y;
+      const lift = clamp(ground - 0.2, 0, 0.5), y0 = 3.05 + lift, y1 = 2.5 + lift;
       for (let i = 0; i < n; i++) {
         const l = -w / 2 + 0.2 + i * sw, r = l + sw, k = i % 2 ? '#fbf1dc' : c;
         b.quad([l, y1, out], [r, y1, out], [r, y0, 0.05], [l, y0, 0.05], k);
@@ -529,7 +544,10 @@ function fountain() {
 function harbour() {
   b.at(PIER.x, 0, PIER.z, PIER.turn, () => {
     for (let r = PIER.from; r < PIER.to; r += 0.55) b.box(0, PIER.y - 0.16, r, PIER.half * 2, 0.16, 0.5, shade('#a07a52', 0.82 + 0.28 * R.next()), 0, true);
-    for (let r = PIER.from + 4; r < PIER.to + 1; r += 4.2) for (const s of [-1, 1]) b.column(s * PIER.half, -5, r, 0.2, 0.18, 8.3, 6, '#6a4a30');
+    for (let r = PIER.from + 4; r < PIER.to + 1; r += 4.2) for (const s of [-1, 1]) {
+      b.column(s * PIER.half, -5, r, 0.2, 0.18, 8.3, 6, '#6a4a30');
+      addPost(...fromFrame(PIER, s * PIER.half, r), 0.2);
+    }
     for (const s of [-1, 1]) b.box(s * (PIER.half - 0.2), PIER.y - 0.42, (PIER.from + PIER.to) / 2, 0.25, 0.26, PIER.to - PIER.from, '#6a4a30', 0, true);
   });
   for (const [r, side] of [[6, 1], [17, -1], [28, 1], [36, -1]]) {
@@ -541,7 +559,12 @@ function harbour() {
     if (!e.sea) continue;
     const turn = Math.atan2(e.nx, e.nz), at = (s, inside) => [e.a[0] + ((e.b[0] - e.a[0]) * s) / e.length - e.nx * inside, e.a[1] + ((e.b[1] - e.a[1]) * s) / e.length - e.nz * inside];
     const free = (x, z) => Math.hypot(x - PIER.x, z - PIER.z) > 4.5;
-    for (let s = 1.2; s < e.length; s += 3.3) { const [x, z] = at(s, 0.45); if (free(x, z)) b.column(x, y, z, 0.2, 0.26, 0.55, 6, '#4b4f55'); }
+    for (let s = 1.2; s < e.length; s += 3.3) {
+      const [x, z] = at(s, 0.45);
+      if (!free(x, z)) continue;
+      b.column(x, y, z, 0.2, 0.26, 0.55, 6, '#4b4f55');
+      addPost(x, z, 0.26);
+    }
     for (let s = Math.min(4, e.length / 2); s < e.length - 1; s += 12) {
       const [x, z] = at(s, 1.15), [bx, bz] = at(s + 3.4, 2);
       if (free(x, z)) lampPost(x, y, z, turn, { reach: 11, power: 0.9, tall: 6 });
@@ -566,25 +589,36 @@ function cafes() {
     posts.forEach(([px, pz], i) => {
       const [qx, qz] = posts[(i + 1) % 4];
       b.column(px, place.y, pz, 0.07, 0.05, 4.6, 5, IRON);
+      addPost(px, pz, 0.07);
       stringLights([px, place.y + 4.6, pz], [qx, place.y + 4.6, qz], 0.6, 9);
     });
   }
 }
 
+// A place for a lamp at the edge of a lane. Where another lane crosses, it moves aside.
+function lampSpot(path, s, side) {
+  const o = path.half - 0.28;
+  const spots = [[0, side], [0, -side], [3, side], [-3, side], [5, side], [-5, side]].map(([along, k]) => {
+    const p = laneAt(path, s + along);
+    return { x: p.x - p.tz * k * o, y: p.y, z: p.z + p.tx * k * o, turn: Math.atan2(p.tx, p.tz) };
+  });
+  return spots.find((q) => nearLanes(q.x, q.z).every((p) => p.path === path || p.d > p.path.half - 0.6)) ?? spots[0];
+}
 function streetLife() {
   for (const path of LANES) {
     if (path.country) continue;
     let side = 1;
     for (let s = 3; s < path.length - 1; s += path.half > 1.4 ? R.range(9, 13) : 15) {
-      const p = laneAt(path, s), o = path.half - 0.28;
+      const p = laneAt(path, s);
       side = -side;
       if (squareAt(p.x, p.z)) continue;
-      lampPost(p.x - p.tz * side * o, p.y, p.z + p.tx * side * o, Math.atan2(p.tx, p.tz), { reach: 9.5, power: 0.85 * (0.45 + 0.55 * crowd(p.x, p.z)) });
+      const lamp = lampSpot(path, s, side);
+      lampPost(lamp.x, lamp.y, lamp.z, lamp.turn, { reach: 9.5, power: 0.85 * (0.45 + 0.55 * crowd(p.x, p.z)) });
     }
     // Pots by the walls, and bulbs between facing houses.
     for (let s = 1; s < path.length; s += R.range(5, 11)) {
       const p = laneAt(path, s), k = R.pick([-1, 1]), o = path.half - 0.25, x = p.x - p.tz * k * o, z = p.z + p.tx * k * o;
-      if (!squareAt(x, z) && isBlocked(x, z, 0.9)) flowerPot(x, p.y, z, R.range(0.6, 0.9));
+      if (!squareAt(x, z) && isBlocked(x, z, 0.9)) streetPot(x, p.y, z, R.range(0.6, 0.9));
     }
     for (let s = 5; s < path.length; s += R.range(8, 14)) {
       const p = laneAt(path, s), o = path.half + 0.5, ends = [-1, 1].map((k) => [p.x - p.tz * k * o, p.y + R.range(4.4, 5.2), p.z + p.tx * k * o]);
@@ -593,7 +627,7 @@ function streetLife() {
   }
   for (const [x, z] of [[-83, -76], [-84, -100], [-53, -96], [-38, -66], [-52, -51], [-66, -59], [-12, -71], [2, -77], [60, -58], [72, -60], [18, -92], [28, -97]]) lampPost(x, squareAt(x, z).y, z, 0, { reach: 10 });
   for (const [x, z, turn] of [[-47, -50, 2.6], [-40, -58, 1.2], [-37, -62, 1.2], [-7, -80, 0], [63, -53, 0.4], [69, -53.5, 0.6], [24, -87, 0.3]]) bench(x, squareAt(x, z).y, z, turn);
-  for (const [x, z] of [[6, -72], [-13, -76], [60.5, -64.5], [73, -63], [18, -96], [31, -92], [-87, -84], [-46, -89]]) flowerPot(x, squareAt(x, z).y, z, 1.4);
+  for (const [x, z] of [[6, -72], [-13, -76], [60.5, -64.5], [73, -63], [18, -96], [31, -92], [-87, -84], [-46, -89]]) streetPot(x, squareAt(x, z).y, z, 1.4);
 }
 
 // ---------- Outside the walls ----------
@@ -602,25 +636,22 @@ function lookout() {
   b.column(x, y - 4, z, r + 0.5, r, 4.15, 18, '#c7b48f');
   b.column(x, t, z, r - 1.2, r - 1.2, 0.03, 18, '#dccba6');
   b.column(x, t, z, 2.2, 2.2, 0.05, 12, '#b9a27a');
-  for (let i = -5; i <= 5; i++) {              // parapet on the side facing the town
-    const a = toTown + i * 0.29;
-    b.at(x + Math.sin(a) * (r - 0.3), t, z + Math.cos(a) * (r - 0.3), a, () => {
-      b.box(0, 0, 0, 2.3, 0.72, 0.4, STONE); b.box(0, 0.72, 0, 2.35, 0.13, 0.54, '#efe3c8');
-    });
-    addSolid(x + Math.sin(a) * (r - 0.3), z + Math.cos(a) * (r - 0.3), a, 1.15, 0.2);
-  }
   for (const o of [-0.32, 0.32]) bench(x + Math.sin(toTown + o) * 4.4, t, z + Math.cos(toTown + o) * 4.4, toTown);
   for (const o of [-1.75, 1.75]) lampPost(x + Math.sin(toTown + o) * (r - 1.1), t, z + Math.cos(toTown + o) * (r - 1.1), 0, { reach: 9, power: 0.6 });
   // Vine pergola behind the benches.
-  b.at(x - Math.sin(toTown) * 3.6, t, z - Math.cos(toTown) * 3.6, toTown, () => {
-    for (const px of [-2.6, 2.6]) for (const pz of [-1.4, 1.4]) b.box(px, 0, pz, 0.3, 2.7, 0.3, '#efe3c8');
+  const pergola = { x: x - Math.sin(toTown) * 3.6, z: z - Math.cos(toTown) * 3.6, turn: toTown };
+  b.at(pergola.x, t, pergola.z, toTown, () => {
+    for (const px of [-2.6, 2.6]) for (const pz of [-1.4, 1.4]) {
+      b.box(px, 0, pz, 0.3, 2.7, 0.3, '#efe3c8');
+      addPost(...fromFrame(pergola, px, pz), 0.2);
+    }
     for (const pz of [-1.4, 1.4]) b.box(0, 2.7, pz, 6.2, 0.18, 0.2, WOOD, 0, true);
     for (let i = 0; i < 9; i++) b.box(-2.8 + i * 0.7, 2.88, 0, 0.12, 0.14, 3.8, WOOD, 0, true);
     for (let i = 0; i < 26; i++) b.gem(R.range(-3, 3), 3.05 + R.range(-0.25, 0.2), R.range(-1.7, 1.7), R.range(0.25, 0.5), R.pick(['#5d934f', '#4c7f45', '#74a657', '#c65bd0']));
   });
 }
 function lighthouse() {
-  const { x, y, z } = LIGHTHOUSE;
+  const { x, z } = LIGHTHOUSE, y = LIGHTHOUSE.y - 0.25;   // its foot is one low step above the grass
   b.column(x, y - 3, z, 5.4, 5, 3.4, 12, STONE);
   for (let i = 0; i < 6; i++) b.column(x, y + 0.4 + i * 2.6, z, lerp(2.7, 1.8, i / 6), lerp(2.7, 1.8, (i + 1) / 6), 2.6, 12, i % 2 ? '#d2493c' : '#faf3e4');
   b.column(x, y + 16, z, 2.7, 2.7, 0.3, 12, IRON);
