@@ -1,5 +1,6 @@
-// The town seen from outside: drag to turn it, scroll or pinch to zoom,
-// and drag with the right button, use two fingers or press WASD to move over it.
+// The town seen from outside.
+// Mouse: drag to turn it, drag with the right button or press WASD to move over it, scroll to zoom.
+// Touch: one finger moves over it, two fingers turn it and zoom.
 // When nobody touches anything for a while, it glides back to the first view.
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from './util.js';
@@ -100,29 +101,34 @@ export function buildOrbit(camera, view, town, plants, calm, active) {
   }, { passive: true });
   view.addEventListener('pointerdown', (e) => {
     if (!active()) return;
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, slides: e.button === 2 });
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, slides: e.button === 2 || e.pointerType === 'touch' });
     // Over roofs and hills the camera is lifted: go on from the height that is seen, so a drag works at once.
     if (mode === 'free') goal.tilt = Math.max(goal.tilt, poseOf(camera.position, pose).tilt);
     try { view.setPointerCapture(e.pointerId); } catch { /* optional */ }
   });
-  const spread = () => {
-    const [a, b] = fingers.values();
-    return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
+  // How far apart two fingers are, and the direction from one to the other.
+  const pair = () => {
+    const [a, b] = fingers.values(), x = b.x - a.x, y = b.y - a.y;
+    return { wide: Math.max(20, Math.hypot(x, y)), angle: Math.atan2(y, x) };
   };
   view.addEventListener('pointermove', (e) => {
     const f = fingers.get(e.pointerId);
     if (!f || !active()) return;
-    const dx = e.clientX - f.x, dy = e.clientY - f.y, count = fingers.size, before = count > 1 && spread();
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, count = fingers.size, before = count > 1 && pair();
     if (mode !== 'free') {
       if (Math.hypot(dx, dy) < 5) return;       // a click, not a drag
       grab();
     }
     f.x = e.clientX; f.y = e.clientY;
-    if (count === 1 && !f.slides) return aim(-dx * 0.005, dy * 0.004, 1);
+    if (count > 1) {
+      // Drag both fingers or twist them to turn, pinch to zoom.
+      const now = pair(), twist = now.angle - before.angle;
+      return aim(Math.atan2(Math.sin(twist), Math.cos(twist)) - (dx * 0.005) / count, (dy * 0.004) / count, before.wide / now.wide);
+    }
+    if (!f.slides) return aim(-dx * 0.005, dy * 0.004, 1);
     // The ground follows the hand.
-    const metres = (2 * pose.far * Math.tan((camera.fov * Math.PI) / 360)) / view.clientHeight / count;
+    const metres = (2 * pose.far * Math.tan((camera.fov * Math.PI) / 360)) / view.clientHeight;
     slide(-dx * metres, (dy * metres) / Math.max(0.35, Math.sin(pose.tilt)));
-    if (count > 1) aim(0, 0, before / spread());
   });
   view.addEventListener('contextmenu', (e) => { if (active()) e.preventDefault(); });
   for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, (e) => fingers.delete(e.pointerId));

@@ -15,8 +15,8 @@ Built with [Three.js](https://threejs.org). Everything is static: no build step 
 | Let time pass | Play button or F | Play button |
 | Full map, click a place to go there | M or click the small map | Tap the small map |
 | Back to the first view | "First view" button or B | "First view" button |
-| Turn the whole town, before you walk in | Drag | Drag with one finger |
-| Move over the town | Drag with the right button, WASD or arrow keys, Shift to go faster | Drag with two fingers |
+| Turn the whole town, before you walk in | Drag | Drag or twist with two fingers |
+| Move over the town | Drag with the right button, WASD or arrow keys, Shift to go faster | Drag with one finger |
 | Zoom | Mouse wheel | Pinch |
 
 ## Install it as an app
