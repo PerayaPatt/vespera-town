@@ -1,16 +1,17 @@
 // Puts the world together, moves the visitor, and runs the controls.
 import * as THREE from 'three';
 import { clamp, lerp } from './util.js';
-import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, LANES, laneAt, fromFrame, walkHeight, isBlocked, hitsPost } from './layout.js';
+import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, NORTH, LANES, laneAt, fromFrame, walkHeight, isBlocked, hitsPost } from './layout.js';
 import { uniforms, bakeLights, makeMaterial, makeHalos } from './lights.js';
-import { buildTown } from './town.js';
+import { buildTown, buildTrail } from './town.js';
 import { buildTerrain, buildPlants, buildBoats, buildBirds } from './nature.js';
 import { buildSky } from './sky.js';
+import { buildMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const EYE = 1.7, WALK = 4.4, RUN = 9.5;
+const EYE = 1.7, WALK = 4.4, RUN = 9.5, STEP = 0.9;   // STEP: how high a visitor can climb at once
 
 // ---------- Scene ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
@@ -30,8 +31,10 @@ const solid = (geometry) => {
   return mesh;
 };
 solid(buildTown());
+const plants = buildPlants(material, touch);      // also lays the mountain trail, so the ground is drawn after it
 solid(buildTerrain());
-scene.add(buildPlants(material, touch));
+solid(buildTrail());
+scene.add(plants);
 const boats = buildBoats(material), birds = buildBirds();
 scene.add(boats.group, birds.mesh);
 bakeLights();
@@ -51,6 +54,7 @@ export const PLACES = {
   square: { x: -46.5, z: -52, yaw: facing(-46.5, -52, -63, -75), pitch: 0.3 },
   lookout: { x: VIEWPOINT.x + lookX * 6.6, z: VIEWPOINT.z + lookZ * 6.6, yaw: facing(VIEWPOINT.x, VIEWPOINT.z, TOWN.x, TOWN.z - 4), pitch: -0.12 },
   lighthouse: { x: LIGHTHOUSE.x + 2, z: LIGHTHOUSE.z - 12, yaw: facing(LIGHTHOUSE.x, LIGHTHOUSE.z, TOWN.x - 30, TOWN.z), pitch: 0 },
+  summit: { x: SUMMIT.x, z: SUMMIT.z + 5.3, yaw: facing(SUMMIT.x, SUMMIT.z, TOWN.x, TOWN.z), pitch: -0.14 },
   hamlet: { x: HAMLET.x + 3, z: HAMLET.z + 4, yaw: facing(HAMLET.x, HAMLET.z, TOWN.x, TOWN.z), pitch: 0.05 },
 };
 
@@ -96,9 +100,9 @@ function leaveTown() {
 // ---------- Walking ----------
 // A step is allowed when the ground ahead is dry, not blocked and not a cliff.
 function canStep(x, z, y, distance) {
-  if (Math.abs(x) > 330 || z < -330) return false;
+  if (Math.abs(x) > 330 || z < NORTH) return false;
   const next = walkHeight(x, z);
-  return next > 0.35 && Math.abs(next - y) < 0.35 + 0.95 * distance && !isBlocked(x, z) && !hitsPost(x, z, next);
+  return next > 0.35 && Math.abs(next - y) < STEP + 0.95 * distance && !isBlocked(x, z) && !hitsPost(x, z);
 }
 function walk(dt) {
   const key = (...names) => names.some((n) => keys.has(n));
@@ -138,8 +142,19 @@ async function lockPointer() {
   if (touch || !view.requestPointerLock) return;
   try { await view.requestPointerLock(); } catch { /* dragging still works */ }
 }
+function openMap() {
+  const wasLocked = isLocked();
+  keys.clear();
+  stick.x = stick.z = 0;
+  $('places').hidden = true;
+  if (wasLocked) document.exitPointerLock();
+  map.open(state);
+  $('map').addEventListener('close', () => { if (wasLocked) lockPointer(); }, { once: true });
+}
 addEventListener('keydown', (e) => {
   if (!state.walking || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyM' && !e.repeat) return map.isOpen ? map.close() : openMap();
+  if (map.isOpen) return;
   if (e.target.id === 'hour' && e.code.startsWith('Arrow')) return;
   if (/^(Arrow|Key[WASD]$)/.test(e.code)) e.preventDefault();
   keys.add(e.code);
@@ -200,6 +215,7 @@ $('places').addEventListener('click', (e) => {
   if (!state.walking) startWalking();
   $('places').hidden = true;
 });
+$('mini').addEventListener('click', openMap);
 $('back').addEventListener('click', leaveTown);
 $('start').addEventListener('click', () => { startWalking(); lockPointer(); });
 
@@ -224,6 +240,7 @@ function step(dt) {
     walk(dt);
     camera.position.set(state.x, state.eye, state.z);
     camera.rotation.set(state.pitch, state.yaw, 0);
+    map.update(state);
   } else {
     // Opening shot: drift slowly over the bay.
     const a = 0.27 + Math.sin(state.time * 0.05) * 0.2, r = camera.aspect < 1 ? 200 : 158;
@@ -255,6 +272,16 @@ function loop(now) {
   step(Math.min(ms / 1000, 0.05));
   renderer.render(scene, camera);
 }
+
+// The map shows the town on a clear morning. begin() starts at the real hour again.
+const { hour } = state;
+setHour(11);
+sky.hide(true);
+birds.mesh.visible = false;
+const map = buildMap(renderer, scene, PLACES, goTo);
+sky.hide(false);
+birds.mesh.visible = true;
+state.hour = hour;
 
 function begin() {
   resize();

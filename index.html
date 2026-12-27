@@ -54,14 +54,53 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #back svg{width:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .walking #back{display:flex}
 .locked #back{opacity:.62}
-@media (max-width:1100px){#hint{top:70px}}
+@media (max-width:1200px){#hint{top:216px}}
 #dot{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#ffffffb0;opacity:0;pointer-events:none}
 .locked #dot{opacity:1}
 </style>
-<div id="hint"><span class="mouse">WASD to walk · Shift to run · Mouse to look · Q / E or wheel for time · B for the first view · Esc to free the mouse</span><span class="touch">Drag on the left to walk, further to run. Drag on the right to look.</span></div>
+<div id="hint"><span class="mouse">WASD to walk · Shift to run · Mouse to look · Q / E or wheel for time · M for the map · B for the first view · Esc to free the mouse</span><span class="touch">Drag on the left to walk, further to run. Drag on the right to look.</span></div>
 <div id="dot"></div>
 <button id="back" type="button"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M8 3 2 9l6 6M2.5 9H16"/></svg>First view</button>
 <div id="stick"><div id="knob"></div></div>
+
+<style>
+#mini{position:fixed;left:16px;top:14px;width:156px;padding:4px 4px 0;border-radius:20px;background:var(--panel);display:none;font-size:14px;font-weight:500;line-height:34px}
+.walking #mini{display:block}
+#mini:hover{background:#26345f}
+#near{display:block;width:100%;aspect-ratio:1;border-radius:16px}
+#mini i{position:absolute;left:0;right:0;top:7px;font-style:normal;font-size:13px;font-weight:600;line-height:1;text-shadow:0 0 4px #14203f,0 0 4px #14203f}
+.arrow{position:absolute;width:26px;height:26px;margin:-13px;fill:var(--sun);stroke:#14203f;stroke-width:3;stroke-linejoin:round;paint-order:stroke;pointer-events:none}
+#here{left:50%;top:78px;width:20px;height:20px;margin:-10px}
+#mini kbd,#shut kbd{font:inherit;font-size:12px;padding:2px 7px;margin-left:6px;border-radius:6px;background:#ffffff2b}
+#map{--side:max(640px,min(calc(100vw - 20px),calc((100dvh - 20px)*1.01)));position:fixed;inset:0;margin:auto;width:min(var(--side),calc(100vw - 20px));height:min(calc(var(--side)/1.01),calc(100dvh - 20px));padding:0;border:0;border-radius:22px;overflow:hidden;color:var(--ink);background:#2b6f9c}
+#map:focus-visible,#roll:focus-visible{outline:0}
+#roll{height:100%;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+#sheet{position:relative;width:var(--side);aspect-ratio:1.01}
+#map::backdrop{background:#0a1536b8}
+#full{display:block;width:100%;height:100%}
+#map h2{position:absolute;left:4%;bottom:3%;margin:0;font:400 clamp(20px,5vmin,38px)/1.1 Marcellus,Georgia,serif;text-shadow:0 1px 10px #0a1536}
+#map h2 small{display:block;font:400 14px/1.6 Figtree,system-ui,sans-serif}
+#pins button{position:absolute;width:0;height:0;padding:0;background:none}
+#pins button::before{content:"";position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--sun);border:3px solid #14203f}
+#pins span{position:absolute;left:4px;top:-15px;padding:3px 10px 3px 8px;border-radius:15px;font-size:14px;font-weight:500;line-height:24px;white-space:nowrap;background:#14203fd9;margin-left:8px}
+#pins .left span{left:auto;right:4px;margin:0 8px 0 0;padding:3px 8px 3px 10px}
+#pins button:hover span,#pins button:focus-visible span{background:var(--sun);color:#2b1a08}
+#pins button:focus-visible{outline:0}
+#shut{position:absolute;right:12px;top:12px;height:44px;padding:0 18px;border-radius:22px;background:var(--panel);font-weight:500}
+#shut:hover{background:#26345f}
+@media (max-width:700px),(max-height:560px){#hint{top:172px}#mini{width:116px;line-height:30px}#here{top:58px}#pins span{padding:1px 7px;font-size:12px;line-height:18px;top:-10px;margin-left:5px}#pins .left span{padding:1px 7px;margin-right:5px}#pins button::before{left:-5px;top:-5px;width:10px;height:10px;border-width:2px}}
+@media (pointer:coarse){#mini kbd,#shut kbd{display:none}}
+</style>
+<button id="mini" type="button"><canvas id="near" aria-hidden="true"></canvas><i aria-hidden="true">N</i><svg id="here" class="arrow" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-9 7 8 0 4.4-7 8z"/></svg>Full map<kbd>M</kbd></button>
+<dialog id="map" aria-label="Map of Vespera Town" autofocus>
+  <div id="roll"><div id="sheet">
+    <canvas id="full"></canvas>
+    <h2>Vespera Town<small>Choose a place to go there</small></h2>
+    <div id="pins"></div>
+    <svg id="me" class="arrow" viewBox="-12 -12 24 24" aria-label="You are here"><path d="M0-9 7 8 0 4.4-7 8z"/></svg>
+  </div></div>
+  <button id="shut" type="button">Close<kbd>M</kbd></button>
+</dialog>
 
 <style>
 #bar{position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(680px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:32px;background:var(--panel);opacity:0;visibility:hidden;transition:opacity .4s}
@@ -100,6 +139,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
   <button type="button" data-place="lookout">Hilltop lookout</button>
   <button type="button" data-place="lighthouse">The lighthouse</button>
   <button type="button" data-place="hamlet">Vineyards</button>
+  <button type="button" data-place="summit">Mountain viewpoint</button>
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>

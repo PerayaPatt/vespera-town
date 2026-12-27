@@ -26,7 +26,8 @@ export const SUNRISE = 6, SUNSET = 19.2;
 export function buildSky(scene, small) {
   const now = { top: new THREE.Color(), horizon: new THREE.Color(), sun: new THREE.Color(), sea: new THREE.Color() };
   const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3(), lastShadow = new THREE.Vector3();
-  scene.fog = new THREE.FogExp2('#ffffff', 0.00125);
+  const haze = 0.00125;
+  scene.fog = new THREE.FogExp2('#ffffff', haze);
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1700, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -129,7 +130,12 @@ export function buildSky(scene, small) {
     dome.position.copy(camera.position);
     clouds.position.x = Math.sin(time * 0.004) * 60;
   };
-  return { setHour, update, sun };
+  // Take the sky and the haze away while the map picture is taken from above.
+  const hide = (on) => {
+    dome.visible = clouds.visible = !on;
+    scene.fog.density = sea.material.uniforms.fogDensity.value = on ? 0 : haze;
+  };
+  return { setHour, update, hide, sun };
 }
 
 function buildSea(now, sunDir, moonDir, fog) {

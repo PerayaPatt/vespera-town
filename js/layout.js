@@ -8,6 +8,9 @@ export const CATHEDRAL = { x: -67, z: -81, turn: 0.56 };
 export const VIEWPOINT = { x: 214, z: -24, y: 47, r: 8 };
 export const LIGHTHOUSE = { x: -184, z: -16, y: 21, r: 8 };
 export const HAMLET = { x: -40, z: -214, r: 10 };
+export const SUMMIT = { x: 30, z: -400, y: 90, r: 6 };    // viewpoint on the mountain
+export const NORTH = -440;                                // visitors cannot walk further north
+const SPOTS = [VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT];    // round places with level ground
 
 // Turn a local offset (sideways, forward) into a world position.
 export const fromFrame = (o, across, along) => [
@@ -126,7 +129,7 @@ function joinHeight(x, z) {
   const near = nearLanes(x, z).sort((p, q) => p.d - q.d)[0];
   return near && near.d < 4 ? near.y : undefined;
 }
-function lane(name, half, points, { country = false, y0, y1 } = {}) {
+function lane(name, half, points, { country = false, trail = false, y0, y1, ground = wildHeight } = {}) {
   let list = [];
   for (let i = 0; i < points.length - 1; i++) {
     const p = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
@@ -146,7 +149,7 @@ function lane(name, half, points, { country = false, y0, y1 } = {}) {
   if (!country) list = list.map((s, i) => (i && i < list.length - 1 ? { x: (near(i - 1).x + s.x + near(i + 1).x) / 3, z: (near(i - 1).z + s.z + near(i + 1).z) / 3 } : s));
 
   // Heights follow the hill, meet squares and other lanes exactly, and never get too steep to walk.
-  const ys = list.map((s) => Math.max(1.9, wildHeight(s.x, s.z))), n = ys.length;
+  const ys = list.map((s) => Math.max(1.9, ground(s.x, s.z))), n = ys.length;
   const inSquare = list.map((s) => squareAt(s.x, s.z)?.y);
   const fixed = inSquare.map((y, i) => y ?? inSquare[i - 1] ?? inSquare[i + 1]);   // stay level one step past the edge
   // Corners may name their own height; crossings are level with the lane that is already there.
@@ -157,7 +160,7 @@ function lane(name, half, points, { country = false, y0, y1 } = {}) {
     fixed[best] ??= py;
   }
   list.forEach((s, i) => { fixed[i] ??= nearLanes(s.x, s.z).find((p) => p.d < p.path.half + 0.5)?.y; });
-  list.forEach((s, i) => { fixed[i] ??= [VIEWPOINT, LIGHTHOUSE].find((o) => Math.hypot(s.x - o.x, s.z - o.z) < o.r + 5)?.y; });
+  list.forEach((s, i) => { fixed[i] ??= SPOTS.find((o) => Math.hypot(s.x - o.x, s.z - o.z) < o.r + 5)?.y; });
   fixed[0] ??= y0 ?? joinHeight(points[0][0], points[0][1]);
   fixed[n - 1] ??= y1 ?? joinHeight(lx, lz);
   const gap = (i) => Math.hypot(list[i].x - list[i - 1].x, list[i].z - list[i - 1].z);
@@ -183,7 +186,7 @@ function lane(name, half, points, { country = false, y0, y1 } = {}) {
     for (let i = 1; i < n; i++) if (fixed[i] === undefined) ys[i] = clamp(ys[i], ys[i - 1] - limit[i] * gap(i), ys[i - 1] + limit[i] * gap(i));
     for (let i = n - 2; i >= 0; i--) if (fixed[i] === undefined) ys[i] = clamp(ys[i], ys[i + 1] - limit[i + 1] * gap(i + 1), ys[i + 1] + limit[i + 1] * gap(i + 1));
   }
-  const path = { name, half, country, samples: list, length: 0 };
+  const path = { name, half, country, trail, samples: list, length: 0 };
   list.forEach((s, i) => {
     s.y = ys[i];
     const a = near(i - 1), c = near(i + 1), len = Math.hypot(c.x - a.x, c.z - a.z) || 1;
@@ -210,7 +213,8 @@ export function nearLanes(x, z) {
   }
   return [...found.values()];
 }
-export const pathDistance = (x, z) => nearLanes(x, z).reduce((best, p) => (p.d < best.d ? p : best), { d: 99, y: 0 });
+// The closest street or path. The mountain trail does not count, so the ground colours stay as they are without it.
+export const pathDistance = (x, z) => nearLanes(x, z).reduce((best, p) => (p.d < best.d && !p.path.trail ? p : best), { d: 99, y: 0 });
 // A point some metres along a lane.
 export function laneAt(path, s) {
   let i = 1;
@@ -242,8 +246,11 @@ HAMLET.y = LANES.find((p) => p.name === 'north road').samples.at(-1).y;
 function groundHeight(x, z) {
   const inland = landDistance(x, z), quay = SQUARES[0];
   if (insidePolygon(quay.outline, x, z) && inland < 3) return -3;      // hidden under the quay
-  let h = wildHeight(x, z, inland);
-  if (inland < 0) return h;
+  const h = wildHeight(x, z, inland);
+  return inland < 0 ? h : levelled(x, z, h);
+}
+function levelled(x, z, h) {
+  const quay = SQUARES[0];
   let sum = 0, weight = 0, strength = 0, under = Infinity;
   const pull = (y, gap, far) => {
     if (gap === 0) under = Math.min(under, y);     // below paving: stay under the lowest surface
@@ -259,7 +266,7 @@ function groundHeight(x, z) {
   }
   for (const p of nearLanes(x, z)) pull(p.y - (p.path.country ? 0.2 : 0.42), Math.max(0, p.d - p.path.half - 1.5), p.path.country ? 5.5 : 4.2);
   if (weight) h = under < Infinity ? under : lerp(h, sum / weight, strength);
-  for (const spot of [VIEWPOINT, LIGHTHOUSE, HAMLET]) {
+  for (const spot of SPOTS) {
     const d = Math.hypot(x - spot.x, z - spot.z);
     if (d < spot.r + 6.5) h = lerp(h, spot.y - 0.15, smoothstep(spot.r + 6.5, spot.r + 0.5, d));
   }
@@ -319,15 +326,36 @@ export function terrainHeight(x, z) {
   return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 
+// ---------- Mountain trail ----------
+// It is laid when the town and the plants already have their places, so nothing else has to move.
+GRID.cut = new Set();                                  // grid points that the trail has changed
+export function layTrail() {
+  const options = { country: true, trail: true, ground: terrainHeight, y1: SUMMIT.y };
+  lane('mountain trail', 1.6, [[-38.7, -212.5], [-44, -228], [-52, -245], [-54, -266], [-34, -284], [-4, -296], [20, -308], [22, -326], [2, -340], [-22, -352], [-26, -370], [-8, -384], [SUMMIT.x, SUMMIT.z]], options);
+  lane('trail to the top road', 1.6, [[81.7, -109.4], [84.5, -120], [84.5, -136], [83, -156], [89, -180], [91, -206], [90, -230], [102, -248], [114, -266], [110, -292], [92, -312], [84, -334], [98, -356], [100, -378], [80, -396], [56, -402], [SUMMIT.x, SUMMIT.z]], options);
+  // The big cells of the mountain get extra rows, so the trail can be cut into them.
+  const { xs, cut } = GRID, zs = [...GRID.zs];
+  for (let z = -264; z > NORTH; z -= 2) zs.push(z);
+  zs.sort((a, b) => a - b);
+  const h = Float32Array.from(zs.flatMap((z) => xs.map((x) => terrainHeight(x, z))));
+  Object.assign(GRID, { zs, h, farZ: GRID.farZ.map((j) => zs.indexOf(GRID.zs[j])) });
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    const k = j * xs.length + i;
+    if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > SUMMIT.r + 6.5 && !nearLanes(x, z).some((p) => p.path.trail && p.d < p.path.half + 7)) return;
+    if (!isBlocked(x, z, 0.8)) h[k] = levelled(x, z, h[k]);      // the ground at houses stays as it is
+    cut.add(k);
+  }));
+}
+
 // ---------- Walking surface ----------
-// Round floors that stand a little above the ground: the lookout and the foot of the lighthouse.
-const FLOORS = [[VIEWPOINT, VIEWPOINT.r], [LIGHTHOUSE, 4.9]];
+// Round floors that stand a little above the ground: the two lookouts and the foot of the lighthouse.
+const FLOORS = [[VIEWPOINT, VIEWPOINT.r], [LIGHTHOUSE, 4.9], [SUMMIT, SUMMIT.r]];
 // The wide step around the cathedral.
 const onChurchStep = (x, z) => {
   const [across, along] = intoFrame(CATHEDRAL, x, z);
   return Math.abs(across) < 11.5 && Math.abs(along - 1) < 18;
 };
-export function walkHeight(x, z) {
+function floorHeight(x, z) {
   for (const [o, r] of FLOORS) if (Math.hypot(x - o.x, z - o.z) < r) return o.y + 0.15;
   const s = squareAt(x, z);
   if (s) return s.name === 'cathedral' && onChurchStep(x, z) ? s.y + 0.3 : s.y;
@@ -339,6 +367,37 @@ export function walkHeight(x, z) {
   if (along > PIER.from && along < PIER.to && Math.abs(across) < PIER.half) return PIER.y;
   return terrainHeight(x, z);
 }
+// Rocks are drawn by nature.js. Their tops are floors too, so people can climb over them.
+const rocks = new Map();
+let rockFaces = [];                                    // triangles of the one rock shape, for size 1
+export function addRocks(list, faces) {
+  rockFaces = faces;
+  for (const r of list) {
+    const key = cellKey(r.x, r.z);
+    if (!rocks.has(key)) rocks.set(key, []);
+    rocks.get(key).push({ ...r, s: Math.sin(r.turn), c: Math.cos(r.turn) });
+  }
+}
+// Height of a triangle straight above (x, z), or -Infinity beside it.
+function faceHeight([ax, ay, az, bx, by, bz, cx, cy, cz], x, z) {
+  const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+  const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+  return Math.min(u, v, 1 - u - v) < -1e-6 ? -Infinity : ay * u + by * v + cy * (1 - u - v);
+}
+// Feet need more room than a point, so small gaps between rocks are stepped over.
+const FEET = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => [Math.sin(i * Math.PI / 3) * 0.4, Math.cos(i * Math.PI / 3) * 0.4])];
+function rockHeight(x, z) {
+  let top = -Infinity;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const r of rocks.get(cellKey(x + i * CELL, z + j * CELL)) ?? []) {
+    for (const [a, c] of FEET) {
+      const dx = (x + a - r.x) / r.size, dz = (z + c - r.z) / r.size;
+      if (Math.hypot(dx, dz) > 1.2) continue;
+      for (const face of rockFaces) top = Math.max(top, r.y + r.size * faceHeight(face, dx * r.c - dz * r.s, dx * r.s + dz * r.c));
+    }
+  }
+  return top;
+}
+export const walkHeight = (x, z) => Math.max(floorHeight(x, z), rockHeight(x, z));
 
 // ---------- Solid things ----------
 export const solids = [];
@@ -357,15 +416,14 @@ export function isBlocked(x, z, radius = 0.35) {
 // Small round things people bump into: posts, pots, chairs and tree trunks.
 // They are kept apart from `solids`, which also decides where things get built.
 export const posts = new Map();
-export function addPost(x, z, r, top = Infinity) {
+export function addPost(x, z, r) {
   const key = cellKey(x, z);
   if (!posts.has(key)) posts.set(key, []);
-  posts.get(key).push({ x, z, r, top });
+  posts.get(key).push({ x, z, r });
 }
-// `feet` is the floor height there. Things that hardly rise above it, like rocks under the pier, do not count.
-export function hitsPost(x, z, feet = walkHeight(x, z)) {
+export function hitsPost(x, z) {
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    for (const o of posts.get(cellKey(x + i * CELL, z + j * CELL)) ?? []) if (o.top > feet + 0.4 && Math.hypot(x - o.x, z - o.z) < o.r + 0.3) return true;
+    for (const o of posts.get(cellKey(x + i * CELL, z + j * CELL)) ?? []) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.3) return true;
   }
   return false;
 }

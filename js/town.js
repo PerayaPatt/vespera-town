@@ -1,7 +1,7 @@
 // Builds the town: squares, lanes, houses, cathedral, harbour and street furniture.
 import { ShapeUtils, Vector2 } from 'three';
 import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util.js';
-import { SQUARES, LANES, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild } from './layout.js';
+import { SQUARES, LANES, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild } from './layout.js';
 import { addLamp, halos } from './lights.js';
 
 const R = makeRandom(20);
@@ -15,7 +15,7 @@ const STONE = '#cdbb9b', PAVING = '#d3c19d', TRIM = '#f6ead2', IRON = '#2c2f33',
 const AWNINGS = ['#c9423a', '#2f7d74', '#e0912f', '#3b6ea5'];
 
 const CREAM = rgb('#f7ead0');
-const b = new Builder();
+let b = new Builder();
 
 // ---------- Ground of the town ----------
 // Keep the part of a polygon on one side of a line (a * x + c * z <= d).
@@ -57,15 +57,16 @@ function squares() {
 }
 
 // Lanes are paved ribbons; the steep parts become steps.
-function lanes() {
+function lanes(trail = false) {
   LANES.forEach((path, n) => {
-    const { samples, half, country } = path, lift = 0.02 + n * 0.004;
+    if (path.trail !== trail) return;
+    const { samples, half, country } = path, lift = (trail ? 0.07 : 0.02) + n * 0.004;
     const edge = (s, side, y) => [s.x - s.tz * half * side, y + lift, s.z + s.tx * half * side];
     for (let i = 1; i < samples.length; i++) {
       const p = samples[i - 1], q = samples[i];
       if (squareAt(p.x, p.z) && squareAt(q.x, q.z)) continue;
-      // Where lanes meet, the older one keeps its paving.
-      if (nearLanes((p.x + q.x) / 2, (p.z + q.z) / 2).some((o) => LANES.indexOf(o.path) < n && o.d < o.path.half - 0.2)) continue;
+      // Where lanes meet, the older one keeps its paving. The mountain trail may start on top of a street.
+      if (!trail && nearLanes((p.x + q.x) / 2, (p.z + q.z) / 2).some((o) => LANES.indexOf(o.path) < n && o.d < o.path.half - 0.2)) continue;
       const rise = q.y - p.y, steps = !country && Math.abs(rise) / (q.s - p.s) > 0.17 ? Math.max(2, Math.round(Math.abs(rise) / 0.17)) : 0;
       const mix = (t) => ({ x: lerp(p.x, q.x, t), z: lerp(p.z, q.z, t), y: lerp(p.y, q.y, t), tx: lerp(p.tx, q.tx, t), tz: lerp(p.tz, q.tz, t) });
       const parts = steps || 1;
@@ -631,13 +632,18 @@ function streetLife() {
 }
 
 // ---------- Outside the walls ----------
-function lookout() {
-  const { x, y, z, r } = VIEWPOINT, t = y + 0.15, toTown = Math.atan2(TOWN.x - x, TOWN.z - z);
+// Round stone floor with benches and lamps that face the town.
+function viewFloor({ x, y, z, r }) {
+  const t = y + 0.15, toTown = Math.atan2(TOWN.x - x, TOWN.z - z);
   b.column(x, y - 4, z, r + 0.5, r, 4.15, 18, '#c7b48f');
   b.column(x, t, z, r - 1.2, r - 1.2, 0.03, 18, '#dccba6');
   b.column(x, t, z, 2.2, 2.2, 0.05, 12, '#b9a27a');
   for (const o of [-0.32, 0.32]) bench(x + Math.sin(toTown + o) * 4.4, t, z + Math.cos(toTown + o) * 4.4, toTown);
   for (const o of [-1.75, 1.75]) lampPost(x + Math.sin(toTown + o) * (r - 1.1), t, z + Math.cos(toTown + o) * (r - 1.1), 0, { reach: 9, power: 0.6 });
+  return { t, toTown };
+}
+function lookout() {
+  const { x, z } = VIEWPOINT, { t, toTown } = viewFloor(VIEWPOINT);
   // Vine pergola behind the benches.
   const pergola = { x: x - Math.sin(toTown) * 3.6, z: z - Math.cos(toTown) * 3.6, turn: toTown };
   b.at(pergola.x, t, pergola.z, toTown, () => {
@@ -669,6 +675,13 @@ function farms() {
   for (const [fx, fz, turn] of [[104, -226, 0.2], [158, -186, -0.4], [-112, -222, 0.5], [-168, -168, 0.4], [44, -248, 0], [-214, -140, 0.9], [236, -112, -0.8]]) {
     house(fx, terrainHeight(fx, fz) + 0.2, fz, turn, R.range(7, 9.5), 7, 2, { roofKind: R.pick(['gable', 'hip']), foot: 5 });
   }
+}
+// Drawn on its own, after layTrail() in layout.js.
+export function buildTrail() {
+  b = new Builder();
+  lanes(true);
+  viewFloor(SUMMIT);
+  return b.geometry();
 }
 export function buildTown() {
   cathedral(); watchTower(); fountain(); lighthouse();

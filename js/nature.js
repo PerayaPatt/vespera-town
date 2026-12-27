@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and birds.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, addPost } from './layout.js';
+import { GRID, NORTH, SQUARES, PIER, VIEWPOINT, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, addPost, addRocks, nearLanes, layTrail } from './layout.js';
 
 const R = makeRandom(1416831465);             // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -46,22 +46,37 @@ export function buildTerrain() {
     corners.set(key, [x, y, z]);
     return corners.get(key);
   };
-  const cell = (i0, i1, j0, j1) => {
+  const cell = (i0, i1, j0, j1, paint = color) => {
     const a = at(i0, j0), c = at(i1, j0), d = at(i0, j1), e = at(i1, j1);
     if (Math.max(a[1], c[1], d[1], e[1]) < -9) return;                         // deep sea floor
     if ([a, c, d, e].every((p) => squareAt(p[0], p[2])) && a[1] < 0) return;   // under the quay
     // Big cells that people can walk on are split the same way as in terrainHeight().
-    if ((i0 + j0) % 2 || (j1 <= last && zs[j1] > -330)) {
-      b.tri(a, d, c, color(a, d, c));
-      b.tri(d, e, c, color(d, e, c));
+    if ((i0 + j0) % 2 || (j1 <= last && zs[j1] > NORTH)) {
+      b.tri(a, d, c, paint(a, d, c));
+      b.tri(d, e, c, paint(d, e, c));
     } else {
-      b.tri(a, d, e, color(a, d, e));
-      b.tri(a, e, c, color(a, e, c));
+      b.tri(a, d, e, paint(a, d, e));
+      b.tri(a, e, c, paint(a, e, c));
     }
   };
   const { farX, farZ } = GRID;
-  for (let j = 1; j < farZ.length; j++) for (let i = 1; i < farX.length; i++) cell(farX[i - 1], farX[i], farZ[j - 1], farZ[j]);
+  const isCut = (i0, i1, j0, j1) => {
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (GRID.cut.has(j * n + i)) return true;
+    return false;
+  };
+  const trail = [];
+  for (let j = 1; j < farZ.length; j++) for (let i = 1; i < farX.length; i++) {
+    const part = [farX[i - 1], farX[i], farZ[j - 1], farZ[j]];
+    if (!isCut(...part)) { cell(...part); continue; }
+    const [a, c, d, e] = [at(part[0], part[2]), at(part[1], part[2]), at(part[0], part[3]), at(part[1], part[3])];
+    trail.push([part, color(a, d, c), color(d, e, c)]);
+  }
   for (let j = farZ.at(-1); j < zs.length - 1; j++) for (let i = 0; i < n - 1; i++) cell(i, i + 1, j, j + 1);
+  // Big cells with the mountain trail in them are drawn in small pieces. Beside the trail they keep the colours of the big cell.
+  for (const [[i0, i1, j0, j1], upper, lower] of trail) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    const first = (xs[i] - xs[i0]) / (xs[i1] - xs[i0]) + (zs[j] - zs[j0]) / (zs[j1] - zs[j0]) < 1;
+    cell(i, i + 1, j, j + 1, isCut(i, i + 1, j, j + 1) ? color : () => (first ? upper : lower));
+  }
   return b.geometry();
 }
 
@@ -202,9 +217,7 @@ export function buildPlants(material, small) {
   for (let i = 0; i < 9000; i++) {
     const x = R.range(-250, 290), z = R.range(-130, 50), y = terrainHeight(x, z);
     if (squareAt(x, z) || y < -2.6 || y > 1.6 || slopeAt(x, z) < 0.42) continue;
-    const size = R.range(0.8, 2.6);
-    put('rock', x, z, size, { y: y - 0.2, tint: R.range(0.75, 1.1) });
-    addPost(x, z, size * 0.8, y - 0.2 + size * 0.7);
+    put('rock', x, z, R.range(0.8, 2.6), { y: y - 0.2, tint: R.range(0.75, 1.1) });
   }
   // Boulders at the foot of some quay walls, and the breakwater.
   for (const e of SQUARES[0].edges) {
@@ -220,11 +233,30 @@ export function buildPlants(material, small) {
     const x = lerp(arm[k][0], arm[k + 1][0], f) + R.range(-2.6, 2.6), z = lerp(arm[k][1], arm[k + 1][1], f) + R.range(-2.6, 2.6);
     put('rock', x, z, R.range(1, 2.3), { y: R.range(-0.8, 0.9), tint: R.range(0.8, 1.12) });
   }
+  // Two more fill the gap between the end of the quay and the headland, so people can cross there.
+  put('rock', -41, 13.5, 1.5, { y: 1.2 });
+  put('rock', -42.3, 13.7, 1.3, { y: 0.95, tint: 0.9 });
+
+  // The mountain trail comes last. Plants on it make way, and so do firs that would hide the town from its viewpoint.
+  const all = Object.values(lists).flat();
+  for (const t of all) t.y -= terrainHeight(t.x, t.z);
+  layTrail();
+  for (const t of all) t.y += terrainHeight(t.x, t.z);
+  const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
+  const inTheWay = (kind, t) => {
+    const dx = t.x - SUMMIT.x, dz = t.z - SUMMIT.z, d = Math.hypot(dx, dz), wide = kind === 'fir' ? 2.1 * t.size : 1.4;
+    if (d < SUMMIT.r + 1 + wide || nearLanes(t.x, t.z).some((p) => p.path.trail && p.d < p.path.half + wide)) return true;
+    return kind === 'fir' && Math.abs(Math.atan2(dx, dz) - toTown) < 0.6 && t.y + 6.3 * t.size > SUMMIT.y + 1.7 - 0.36 * d;
+  };
+  for (const kind in lists) lists[kind] = lists[kind].filter((t) => !inTheWay(kind, t));
 
   // Trunks to bump into. A cypress is leafy down to the ground, so it is wider.
   for (const [kind, r] of [['cypress', 0.7], ['pine', 0.27], ['olive', 0.22], ['fir', 0.3]]) for (const t of lists[kind]) addPost(t.x, t.z, r * t.size);
 
   const group = new THREE.Group(), forms = shapes();
+  const corners = forms.rock.attributes.position.array, faces = [];
+  for (let i = 0; i < corners.length; i += 9) faces.push([...corners.slice(i, i + 9)]);
+  addRocks(lists.rock, faces);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   for (const [kind, list] of Object.entries(lists)) {
     const mesh = new THREE.InstancedMesh(forms[kind], material, list.length);

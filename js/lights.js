@@ -2,8 +2,9 @@
 // painted once into a "light map" seen from above, and all materials read from it.
 import * as THREE from 'three';
 
-const AREA = { x: -205, z: -255, w: 450, d: 330 };
-const SIZE = { w: 1024, h: 752 };
+const AREA = { x: -205, z: -430, w: 450, d: 505 };
+const SIZE = { w: 1024, h: 1151 };
+const TOP = 112;           // lamps can stand this high above the sea
 const lamps = [];
 export const halos = [];   // points of light that get a soft glow around them
 
@@ -36,7 +37,7 @@ export function bakeLights() {
         sum[k] += v;
         if (v > best[k]) {
           best[k] = v;
-          data[k * 4 + 1] = Math.round((l.y / 64) * 255);
+          data[k * 4 + 1] = Math.round((l.y / TOP) * 255);
           data[k * 4 + 2] = Math.round((l.tall / 40) * 255);
         }
       }
@@ -78,7 +79,7 @@ export function makeMaterial(options = {}) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (uNight > 0.0) {
           vec4 lm = texture2D(uLight, (vPlace.xz + vFace.xz * 0.8 - uArea.xy) / uArea.zw);
-          float up = vPlace.y - lm.g * 64.0, tall = max(lm.b * 40.0, 1.0);
+          float up = vPlace.y - lm.g * ${TOP}.0, tall = max(lm.b * 40.0, 1.0);
           float fade = up < 0.0 ? exp(-up * up * 0.25) : exp(-up * up / (tall * tall));
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.6, 0.25) * lm.r * fade * 2.9 * uNight;
         }

@@ -13,6 +13,7 @@ Built with [Three.js](https://threejs.org). Everything is static: no build step 
 | Look | Mouse (Esc frees it) | Drag on the right side |
 | Time of day | Slider, Q / E or mouse wheel | Slider |
 | Let time pass | Play button or F | Play button |
+| Full map, click a place to go there | M or click the small map | Tap the small map |
 | Back to the first view | "First view" button or B | "First view" button |
 
 ## Run it on your computer
@@ -37,11 +38,13 @@ Then open http://localhost:8000. An internet connection is needed, because Three
 | `js/nature.js` | Terrain, trees, rocks, boats and birds |
 | `js/sky.js` | Sky, sun, moon, clouds and sea |
 | `js/lights.js` | Night lighting |
+| `js/map.js` | Small map and full map |
 | `js/util.js` | Random numbers, noise and the mesh builder |
 
 ## Easy things to change
 
 - Starting time: `hour` in `state`, in `js/main.js`
+- How high a step the visitor can climb: `STEP` (in metres), in `js/main.js`
 - Streets: the `lane(...)` lines in `js/layout.js`
 - Squares: the `square(...)` lines in `js/layout.js`
 - House, roof and shutter colours: the lists at the top of `js/town.js`
