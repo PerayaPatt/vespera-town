@@ -49,12 +49,13 @@ export function buildMap(renderer, scene, places, visit) {
   for (const button of $('places').children) {
     const name = button.dataset.place, pin = document.createElement('button');
     pin.type = 'button';
-    pin.className = LEFT.includes(name) ? 'left' : '';
+    pin.className = LEFT.includes(name) ? `${name} left` : name;
     pin.innerHTML = `<span>${button.textContent}</span>`;
     place(pin, places[name].x, places[name].z);
     pin.addEventListener('click', () => { popup.close(); visit(name); });
     $('pins').append(pin);
   }
+  addEventListener('resize', () => popup.open && paint($('full'), picture, FULL));
   popup.addEventListener('click', (e) => { if (e.target === popup || e.target.closest('#shut')) popup.close(); });
   return {
     get isOpen() { return popup.open; },
@@ -63,7 +64,7 @@ export function buildMap(renderer, scene, places, visit) {
       paint($('full'), picture, FULL);
       place($('me'), x, z);
       $('me').style.rotate = `${-yaw}rad`;
-      // On small screens the map is larger than the window: start where the visitor is.
+      // On an upright phone the map is larger than the window: start where the visitor is.
       $('me').scrollIntoView({ block: 'center', inline: 'center' });
     },
     close: () => popup.close(),
