@@ -11,7 +11,7 @@ const R = makeRandom(20), R2 = makeRandom(12);      // things added later use th
 const TAU = Math.PI * 2;
 
 const WALLS = ['#eebb58', '#e58f4c', '#d2654a', '#f4dfb4', '#eeb196', '#f7ead0', '#dd9e6a', '#c55a45', '#f3cf82', '#e8a65c', '#f0c9a8', '#b9c2a0', '#e9d3b0'];
-const ROOFS = ['#b9572f', '#c4653a', '#ad4f30', '#cc7445', '#b86440'], OTHER_ROOFS = ['#8c3f30', '#d39b5e', '#8d6b52', '#7b8382'];
+const ROOFS = ['#b9572f', '#c4653a', '#ad4f30', '#cc7445', '#b86440'], OTHER_ROOFS = ['#8c3f30', '#d39b5e', '#8f5f3e', '#c08e78'];
 const ROOF_FLOORS = ['#f6ead2', '#d3a27e', '#d8cbb0', '#c98f6c', '#e6cf9f'];
 const SHUTTERS = ['#3f6b52', '#2f5a63', '#6b4a35', '#587a4a', '#7c8f8a', '#8a3f32'];
 const FLOWERS = ['#e2445c', '#f27ba5', '#ffd35c', '#ffffff', '#c65bd0'];
@@ -269,8 +269,11 @@ function tiles(a, c, e, d, color, strips) {
     b.quad(mix(a, c, t0), mix(a, c, t1), mix(d, e, t1), mix(d, e, t0), shade(color, (i % 2 ? 0.86 : 1.02) + R.range(-0.04, 0.04)));
   }
 }
-function roof(w, d, y, kind, wall) {
-  const usual = R.pick(ROOFS), color = R2.chance(0.2) ? R2.pick(OTHER_ROOFS) : usual, o = 0.38, l = -w / 2 - o, r = w / 2 + o, f = o, n = -d - o, m = -d / 2;
+let middle = 0;                                // pitched roofs in the usual colours in the middle of town; every fifth gets another one
+function roof(w, d, y, kind, wall, inMiddle) {
+  const usual = R.pick(ROOFS), other = R2.chance(0.2) ? R2.pick(OTHER_ROOFS) : null;
+  const color = other ?? (inMiddle && kind !== 'flat' && ++middle % 5 === 0 ? OTHER_ROOFS[(middle / 5) % 4] : usual);
+  const o = 0.38, l = -w / 2 - o, r = w / 2 + o, f = o, n = -d - o, m = -d / 2;
   const strips = Math.round(w / 0.62);
   if (kind === 'flat') {
     b.box(0, y, m, w + 0.2, 0.18, d + 0.2, TRIM, 0, true);
@@ -370,7 +373,7 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
       const s = Math.sin(turn), c = Math.cos(turn);
       lantern = [x + lx * c + 0.5 * s, y, z - lx * s + 0.5 * c, { power: 0.5, reach: 5.5, tall: 4, halo: 0.55, lampHeight: 2.6 }];
     }
-    height = roof(w, d, top, roofKind ?? R.pick(['gable', 'gable', 'gable', 'hip', 'hip', 'side', 'side', 'flat']), wall);
+    height = roof(w, d, top, roofKind ?? R.pick(['gable', 'gable', 'gable', 'hip', 'hip', 'side', 'side', 'flat']), wall, Math.hypot(x - 10, z + 82) < 36);
   });
   return { lantern, way, plain, heights: { eave: y + top, top: y + top + height } };
 }
@@ -484,53 +487,50 @@ function looseHouses() {
 }
 
 // ---------- Landmarks ----------
-function stripedBox(x, y, z, w, h, d, light, dark, band) {
-  for (let i = 0, v = 0; v < h; i++, v += band) b.box(x, y + v, z, w, Math.min(band, h - v), d, i % 2 ? dark : light);
-}
 function cathedral() {
-  const { y } = SQUARES[1], light = '#f5ecda', wall = '#efe3cc', dark = '#7f9188', lead = '#7fa3a0';
+  const { y } = SQUARES[1], wall = '#f6ead6', brick = 3, slate = '#646462', lead = '#7fa3a0';
   b.at(CATHEDRAL.x, y, CATHEDRAL.z, CATHEDRAL.turn, () => {
     // Steps, side aisles and nave in front, then the crossing: a square tower with three equal arms that carries the dome.
     b.box(0, 0, 1, 23, 0.3, 36, '#e2d5b8');
-    b.box(0, 0.3, 4, 20, 7.2, 22, wall);
-    b.box(0, 0.3, 5.15, 11, 13.5, 20.3, wall);
-    b.box(0, 0.3, -7, 13.2, 13.5, 13.2, wall);
-    b.box(0, 0.3, -7, 25, 9.9, 11, wall);
-    b.box(0, 0.3, -12, 11, 9.9, 6.6, wall);
+    b.box(0, 0.3, 4, 20, 7.2, 22, wall, brick);
+    b.box(0, 0.3, 5.15, 11, 13.5, 20.3, wall, brick);
+    b.box(0, 0.3, -7, 13.2, 13.5, 13.2, wall, brick);
+    b.box(0, 0.3, -7, 25, 9.9, 11, wall, brick);
+    b.box(0, 0.3, -12, 11, 9.9, 6.6, wall, brick);
     b.box(0, 13.8, -7, 13.7, 0.25, 13.7, TRIM, 0, true);
     let used = 0;
     const slope = (x0, y0, x1, y1, z0, z1) => {
       const strips = Math.round((z1 - z0) / 1.26);
       used += strips;
-      if (x0 < x1) tiles([x0, y0, z0], [x0, y0, z1], [x1, y1, z1], [x1, y1, z0], '#a8593a', strips);
-      else tiles([x0, y0, z1], [x0, y0, z0], [x1, y1, z0], [x1, y1, z1], '#a8593a', strips);
+      if (x0 < x1) tiles([x0, y0, z0], [x0, y0, z1], [x1, y1, z1], [x1, y1, z0], slate, strips);
+      else tiles([x0, y0, z1], [x0, y0, z0], [x1, y1, z0], [x1, y1, z1], slate, strips);
     };
     for (const s of [-1, 1]) {
       slope(s * 10.4, 7.4, s * 5.4, 9.6, -8, 15.2);
       slope(s * 6, 13.7, 0, 17.2, -5, 15.2);
-      b.tri([Math.min(s * 10.4, s * 5.4), 7.4, 15.18], [Math.max(s * 10.4, s * 5.4), 7.4, 15.18], [s * 5.4, 9.6, 15.18], wall);
+      b.tri([Math.min(s * 10.4, s * 5.4), 7.4, 15.18], [Math.max(s * 10.4, s * 5.4), 7.4, 15.18], [s * 5.4, 9.6, 15.18], wall, brick);
     }
     for (const [x, z, turn, deep] of [[12.5, -7, Math.PI / 2, 7], [-12.5, -7, -Math.PI / 2, 7], [0, -15.3, Math.PI, 3]]) b.at(x, 0, z, turn, () => {
       slope(-5.8, 10.1, 0, 13, -deep, 0.4); slope(5.8, 10.1, 0, 13, -deep, 0.4);
-      b.tri([-5.6, 10.1, 0.02], [5.6, 10.1, 0.02], [0, 13, 0.02], wall);
+      b.tri([-5.6, 10.1, 0.02], [5.6, 10.1, 0.02], [0, 13, 0.02], wall, brick);
     });
     for (; used < 144; used++) R.range(0, 1);            // keeps the random numbers of the rest of the town
     // Facade.
     b.at(0, 0.3, 15.35, 0, () => {
-      b.panel(0, 0, 0, 20.4, 7.6, wall);
-      b.panel(0, 7.6, 0.02, 11.4, 5.7, wall);
-      b.tri([-6.3, 13.5, 0.03], [6.3, 13.5, 0.03], [0, 18, 0.03], '#efe2c8');
+      b.panel(0, 0, 0, 20.4, 7.6, wall, brick);
+      b.panel(0, 7.6, 0.02, 11.4, 5.7, wall, brick);
+      b.tri([-6.3, 13.5, 0.03], [6.3, 13.5, 0.03], [0, 18, 0.03], wall, brick);
       b.box(0, 7.4, 0.1, 21, 0.4, 0.5, TRIM, 0, true);
       b.box(0, 13.2, 0.1, 12.6, 0.4, 0.5, TRIM, 0, true);
       for (const px of [-10.2, -5.6, 5.6, 10.2]) {
         const h = Math.abs(px) > 8 ? 8.6 : 14.6;
-        b.box(px, 0, 0.1, 1, h, 0.9, wall);
+        b.box(px, 0, 0.1, 1, h, 0.9, wall, brick);
         b.column(px, h, 0.1, 0.75, 0, 2.6, 4, wall, 0, Math.PI / 4);
       }
     });
     // Dome on an eight-sided drum.
     b.at(0, 1.2, 0, 0, () => {
-      b.column(0, 12, -7, 6.6, 6.6, 6.2, 8, wall, 0, Math.PI / 8);
+      b.column(0, 12, -7, 6.6, 6.6, 6.2, 8, wall, brick, Math.PI / 8);
       b.column(0, 18, -7, 6.6, 7, 0.7, 8, TRIM, 0, Math.PI / 8);
       const rows = 7, segs = 16, pt = (i, j) => {
         const t = (j / rows) * (Math.PI / 2) * 0.94, a = (i / segs) * TAU;
@@ -543,13 +543,13 @@ function cathedral() {
     });
     decorateChurch(b);
   });
-  // Striped bell tower beside the church.
+  // Bell tower beside the church.
   const [tx, tz] = fromFrame(CATHEDRAL, 15.6, 9);
   b.at(tx, y, tz, CATHEDRAL.turn, () => {
-    stripedBox(0, 0, 0, 5.4, 31.5, 5.4, light, dark, 1.05);
+    b.box(0, 0, 0, 5.4, 31.5, 5.4, wall, brick);
     b.box(0, 31.5, 0, 6.3, 0.6, 6.3, TRIM, 0, true);
-    b.column(0, 32.1, 0, 3.9, 0, 5.4, 4, '#a8593a', 0, Math.PI / 4);
-    for (const s of [-1, 1]) for (const t of [-1, 1]) b.column(s * 2.7, 32.1, t * 2.7, 0.5, 0, 1.9, 4, light, 0, Math.PI / 4);
+    b.column(0, 32.1, 0, 3.9, 0, 5.4, 4, slate, 0, Math.PI / 4);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) b.column(s * 2.7, 32.1, t * 2.7, 0.5, 0, 1.9, 4, wall, 0, Math.PI / 4);
     decorateTower(b);
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2;

@@ -54,6 +54,7 @@ export function bakeLights() {
   uniforms.uLight.value = tex;
 }
 
+const BRICK_SIZE = '1.1, 0.46', BRICK_JOINT = '0.02, 0.05';    // length and height in metres, half a joint as a part of them
 // The one material used by the ground, town, trees and boats.
 export function makeMaterial(options = {}) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, ...options });
@@ -89,13 +90,24 @@ export function makeMaterial(options = {}) {
           float low = 1.0 - abs(normalize(cameraPosition - vPlace).y);
           totalEmissiveRadiance += uHorizon * -vGlow * (diffuseColor.rgb * uNight * 0.32 + wet * (0.04 + 0.5 * pow(low, 5.0)));
         }
+        if (vGlow > 2.5 && abs(vFace.y) < 0.9) {
+          // Bricks: rows of blocks along the wall in slightly different tones with pale joints. They fade out far away.
+          vec2 at = vec2(dot(vPlace.xz, normalize(vec2(vFace.z, -vFace.x))), vPlace.y) / vec2(${BRICK_SIZE}), wide = fwidth(at);
+          float near = 1.0 - smoothstep(0.25, 0.8, max(wide.x, wide.y));
+          at.x += 0.5 * mod(floor(at.y), 2.0);
+          float tone = fract(sin(dot(floor(at), vec2(12.9898, 78.233))) * 43758.5453);
+          vec2 joint = smoothstep(0.5 - vec2(${BRICK_JOINT}) - wide, 0.5 - vec2(${BRICK_JOINT}) + wide * 0.5, abs(fract(at) - 0.5));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.98, 0.89, 0.8), mix(0.5, tone, near));
+          diffuseColor.rgb *= 1.0 - 0.14 * max(joint.x, joint.y) * near;
+        }
         if (uNight > 0.0) {
           vec4 lm = texture2D(uLight, (vPlace.xz + vFace.xz * 0.8 - uArea.xy) / uArea.zw);
           float up = vPlace.y - lm.g * ${TOP}.0, tall = max(lm.b * 40.0, 1.0);
           float fade = up < 0.0 ? exp(-up * up * 0.25) : exp(-up * up / (tall * tall));
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.6, 0.25) * lm.r * fade * 2.9 * uNight;
         }
-        if (vGlow > 1.5) {
+        if (vGlow > 2.5) {
+        } else if (vGlow > 1.5) {
           totalEmissiveRadiance += vec3(1.0, 0.68, 0.32) * 1.8 * uNight;
         } else if (vGlow > 1.0) {
           totalEmissiveRadiance += diffuseColor.rgb * 0.7 * uNight;
