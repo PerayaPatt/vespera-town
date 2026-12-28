@@ -3,6 +3,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util.js';
 import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild, willMove } from './layout.js';
 import { addLamp, halos } from './lights.js';
+import { buildWalls } from './walls.js';
 
 const R = makeRandom(20);
 const TAU = Math.PI * 2;
@@ -100,36 +101,42 @@ function lanes(trail = false) {
 }
 
 // Stone walls where the ground drops or rises beside lanes and squares, wherever no house stands.
+// They are planned here as rows of pieces. walls.js joins and draws them at the very end.
+const wallRuns = [], doors = [];
 function walls() {
-  let thick = 0.36;
-  const piece = (x, z, turn, base, height, length) => {
-    thick = 0.74 - thick;                     // pieces overlap at the ends, so their faces must not line up
-    b.at(x, base, z, turn, () => {
-      b.box(0, -1.2, 0, length, height + 1.2, thick, shade(STONE, 0.84 + 0.12 * R.next()));
-      b.box(0, height, 0, length + 0.04, 0.12, 0.48, '#e4d7bb');
+  // One row of pieces at x, z, that goes on in the direction tx, tz.
+  const finish = (run) => {
+    if (!run.length) return;
+    const parts = run.map(({ x, z, turn, base, height }) => {
+      addSolid(x, z, turn, 1.08, 0.18, 'wall');
+      return { base, height, tone: 0.84 + 0.12 * R.next() };
     });
-    addSolid(x, z, turn, length / 2, 0.18, 'wall');
+    const end = (o, k) => [o.x + o.tx * k * 1.05, o.z + o.tz * k * 1.05], first = end(run[0], -1);
+    wallRuns.push({ parts, points: [first, ...run.map((o, i) => { const [x, z] = end(o, 1), [u, v] = run[i + 1] ? end(run[i + 1], -1) : [x, z]; return [(x + u) / 2, (z + v) / 2]; })] });
+    run.length = 0;
   };
   const clear = (x, z, own) => !squareAt(x, z) && !isBlocked(x, z, 0.35) && nearLanes(x, z).every((p) => p.d > p.path.half + (p.path === own ? 0.14 : 0.9));
-  // Short scraps of wall look untidy, so only longer runs are built.
-  const finish = (run) => { if (run.length > 2) run.forEach((w) => piece(...w)); run.length = 0; };
+  // Short scraps of wall look untidy, so beside lanes only longer runs are built.
+  const finishLong = (run) => { if (run.length > 2) finish(run); run.length = 0; };
   for (const path of LANES) {
     if (path.country) continue;
     for (const side of [-1, 1]) { const run = []; for (let s = 1.6; s < path.length - 1.5; s += 2.1) {
       const p = laneAt(path, s), mx = -p.tz * side, mz = p.tx * side, o = path.half + 0.22, x = p.x + mx * o, z = p.z + mz * o;
       const out = terrainHeight(p.x + mx * (path.half + 4), p.z + mz * (path.half + 4)) - p.y;
-      if (!clear(x, z, path) || !clear(x + p.tx, z + p.tz, path) || !clear(x - p.tx, z - p.tz, path) || (out > -1.5 && out < 2)) { finish(run); continue; }
-      run.push([x, z, Math.atan2(mx, mz), p.y, out < 0 ? 0.72 : Math.min(2.2, out * 0.6), 2.16]);
-    } finish(run); }
+      if (!clear(x, z, path) || !clear(x + p.tx, z + p.tz, path) || !clear(x - p.tx, z - p.tz, path) || (out > -1.5 && out < 2)) { finishLong(run); continue; }
+      run.push({ x, z, tx: p.tx, tz: p.tz, turn: Math.atan2(mx, mz), base: p.y, height: out < 0 ? 0.72 : Math.min(2.2, out * 0.6) });
+    } finishLong(run); }
   }
   for (const { y, edges } of SQUARES) for (const e of edges) {
     if (e.sea) continue;
+    const run = [], tx = (e.b[0] - e.a[0]) / e.length, tz = (e.b[1] - e.a[1]) / e.length;
     for (let s = 1.1; s < e.length - 0.6; s += 2.1) {
       const t = s / e.length, x = lerp(e.a[0], e.b[0], t) + e.nx * 0.2, z = lerp(e.a[1], e.b[1], t) + e.nz * 0.2;
-      if (isBlocked(x, z, 0.35) || nearLanes(x, z).some((p) => p.d < p.path.half + 1.1)) continue;
+      if (isBlocked(x, z, 0.35) || nearLanes(x, z).some((p) => p.d < p.path.half + 1.1)) { finish(run); continue; }
       const out = terrainHeight(x + e.nx * 5, z + e.nz * 5) - y;
-      piece(x, z, Math.atan2(e.nx, e.nz), y, out > 1.6 ? Math.min(2.6, out * 0.7) : 0.72, 2.16);
+      run.push({ x, z, tx, tz, turn: Math.atan2(e.nx, e.nz), base: y, height: out > 1.6 ? Math.min(2.6, out * 0.7) : 0.72 });
     }
+    finish(run);
   }
 }
 
@@ -288,7 +295,7 @@ function roof(w, d, y, kind, wall) {
 
 // Origin is the middle of the front wall at street level; the street is toward +z.
 function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot = 0.5 } = {}) {
-  let lantern;
+  let lantern, way;                           // the lantern and the place of the door
   const wall = rgb(R.pick(WALLS)).map((v, i) => lerp(v, CREAM[i], 0.2) * R.range(0.93, 1.04)), H = 2.95, top = floors * H + 0.25;
   const shutter = R.chance(0.86) ? R.pick(SHUTTERS) : null;
   const cols = Math.max(2, Math.floor((w - 0.5) / 2.05)), step = w / cols;
@@ -299,7 +306,8 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
     b.box(0, top - 0.24, -d / 2, w + 0.3, 0.24, d + 0.3, TRIM, 0, true);
     if (R.chance(0.4)) b.box(0, H + 0.05, -d / 2, w + 0.14, 0.14, d + 0.14, TRIM, 0, true);
 
-    const door = R.int(0, cols - 1);
+    const door = R.int(0, cols - 1), aside = -w / 2 + (door + 0.5) * step;
+    way = { x: x + aside * Math.cos(turn), y, z: z - aside * Math.sin(turn), turn };
     for (let i = 0; i < cols; i++) {
       const cx = -w / 2 + (i + 0.5) * step;
       if (i === door) archway(cx, 1.15, 1.95, R.pick(['#5a3b28', '#3e5a4e', '#7a3b2c', '#33505c']));
@@ -344,25 +352,28 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
     }
     roof(w, d, top, roofKind ?? R.pick(['gable', 'gable', 'gable', 'hip', 'hip', 'side', 'side', 'flat']), wall);
   });
-  return lantern;
+  return { lantern, way };
 }
+const settle = ({ lantern, way }) => {
+  doors.push(way);
+  if (lantern) addLamp(...lantern);
+};
 const moved = [];
 function house(x, y, z, turn, w, d, floors, options) {
   const cx = x - (Math.sin(turn) * d) / 2, cz = z - (Math.cos(turn) * d) / 2, town = b, moves = willMove(cx, cz);
   if (moves) b = new Builder();               // it only keeps the place for now; movedHouses() draws it
-  const lantern = drawHouse(x, y, z, turn, w, d, floors, options);
+  const drawn = drawHouse(x, y, z, turn, w, d, floors, options);
   b = town;
   addSolid(cx, cz, turn, w / 2, d / 2, 'house');
   if (moves) moved.push([solids.at(-1), floors, options]);
-  else if (lantern) addLamp(...lantern);
+  else settle(drawn);
 }
 // Houses that got a new place beside a path, see layBeachPath() in layout.js.
 function movedHouses() {
   for (const [o, floors, options] of moved) {
     const ground = (list) => list.map(([i, j]) => terrainHeight(...fromFrame(o, i * o.hw, j * o.hd))), [x, z] = fromFrame(o, 0, o.hd);
     const y = Math.max(...ground([[-1, 1], [0, 1.2], [1, 1]])) + 0.1, low = Math.min(...ground([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]));
-    const lantern = drawHouse(x, y, z, o.turn, o.hw * 2, o.hd * 2, floors, { ...options, foot: y - low + 1 });
-    if (lantern) addLamp(...lantern);
+    settle(drawHouse(x, y, z, o.turn, o.hw * 2, o.hd * 2, floors, { ...options, foot: y - low + 1 }));
   }
 }
 
@@ -695,13 +706,14 @@ function farms() {
     house(fx, terrainHeight(fx, fz) + 0.2, fz, turn, R.range(7, 9.5), 7, 2, { roofKind: R.pick(['gable', 'hip']), foot: 5 });
   }
 }
-// Drawn on its own, after layWestSide(), layTrail() and layBeachPath() in layout.js.
+// Drawn last, after layWestSide(), layTrail() and layBeachPath() in layout.js.
 export function buildTrail() {
   b = new Builder();
   lanes(true);
   viewFloor(SUMMIT);
   lighthouse();
   movedHouses();
+  buildWalls(b, wallRuns, doors);
   return b.geometry();
 }
 export function buildTown() {
