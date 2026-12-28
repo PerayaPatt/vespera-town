@@ -53,7 +53,7 @@ export function rgb(hex) {
 export const shade = (color, k) => rgb(color).map((c) => c * k);
 
 // Collects coloured triangles into one geometry, so the whole town needs few draw calls.
-// "glow" marks light sources: 0 = none, 0..1 = window, 2 = lamp.
+// "glow" marks light sources: 0 = none, 0..1 = window, 2 = lamp. Below 0 it marks sand: -1 = only sand.
 export class Builder {
   constructor() {
     this.pos = [];

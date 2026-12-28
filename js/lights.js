@@ -18,6 +18,7 @@ export const uniforms = {
   uNight: { value: 0 },                      // 0 = day, 1 = lamps fully on
   uWindows: { value: 0 },                    // share of windows that are lit
   uTime: { value: 0 },
+  uHorizon: { value: null },                 // colour of the sky at the horizon, set in sky.js
   uLight: { value: null },
   uArea: { value: new THREE.Vector4(AREA.x, AREA.z, AREA.w, AREA.d) },
 };
@@ -74,9 +75,20 @@ export function makeMaterial(options = {}) {
         vGlow = glow;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uNight, uWindows; uniform sampler2D uLight; uniform vec4 uArea;
+        uniform float uNight, uWindows; uniform vec3 uHorizon; uniform sampler2D uLight; uniform vec4 uArea;
         varying float vGlow; varying vec3 vPlace; varying vec3 vFace;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vGlow < 0.0) {
+          // Sand: ripples made by the wind on the dry part, wet and shiny at the water, and the colour of the evening sky.
+          float dry = smoothstep(0.75, 1.3, vPlace.y), wet = smoothstep(0.62, 0.22, vPlace.y + 0.07 * sin(vPlace.x * 0.5) + 0.04 * sin(vPlace.x * 1.7));
+          vec2 s = vPlace.xz;
+          float wave = dot(s, vec2(-2.6, 8.6)) + 1.5 * sin(s.x * 0.8 + s.y * 0.3) + 0.8 * sin(s.x * 2.1 - s.y * 0.9);
+          float patchy = smoothstep(-0.9, 0.6, sin(s.x * 0.13 + 1.5 * sin(s.y * 0.11)) + 0.5 * sin(s.y * 0.23 - s.x * 0.07));
+          diffuseColor.rgb *= 1.0 + 0.09 * sin(wave) * (1.0 - smoothstep(0.4, 1.6, fwidth(wave))) * dry * patchy * -vGlow;
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.7, 0.66), wet * -vGlow);
+          float low = 1.0 - abs(normalize(cameraPosition - vPlace).y);
+          totalEmissiveRadiance += uHorizon * -vGlow * (diffuseColor.rgb * uNight * 0.32 + wet * (0.04 + 0.5 * pow(low, 5.0)));
+        }
         if (uNight > 0.0) {
           vec4 lm = texture2D(uLight, (vPlace.xz + vFace.xz * 0.8 - uArea.xy) / uArea.zw);
           float up = vPlace.y - lm.g * ${TOP}.0, tall = max(lm.b * 40.0, 1.0);

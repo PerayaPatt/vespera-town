@@ -413,7 +413,8 @@ export function layWestSide() {
     if (inland < 0) y = Math.max(-11, Math.max(inland, -4) * 0.32 + Math.min(0, inland + 4) * lerp(0.32, 0.12, smoothstep(40, 10, behind)));
     else {
       // Sand rises slowly from the water to low dunes. The hill begins behind them, with an easy slope.
-      const sand = (2.6 + 0.5 * noise(x * 0.07, z * 0.07) + behind * 0.04) * (1 - Math.exp(-inland / 14)) * smoothstep(42, 18, behind);
+      const sandy = polygonDepth(beach, x, z), dunes = smoothstep(9, 18, inland) * smoothstep(0, 5, sandy) * (0.35 * noise(x * 0.17, z * 0.17 + 5) + smoothstep(18, 8, sandy) * (0.6 + 0.6 * noise(x * 0.08 + 3, z * 0.08)));
+      const sand = (2.6 + 0.5 * noise(x * 0.07, z * 0.07) + behind * 0.04) * (1 - Math.exp(-inland / 14)) * smoothstep(42, 18, behind) + dunes;
       y = Math.max(sand, wildHeight(x, z, Math.min(inland, behind * lerp(0.45, 1, smoothstep(10, 45, behind)))));
       y += 4 * bump(x, z, -407, -71, 8) * smoothstep(0, 5, inland);
       const top = lerp(17, 20.5, smoothstep(-80, -25, z)) + noise(x * 0.1, z * 0.1);

@@ -38,7 +38,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 @keyframes show{from{opacity:0}}
 @keyframes aside{from{opacity:0}}
 #intro h1{font:400 clamp(40px,7vw,68px)/1.02 Marcellus,Georgia,serif;margin:0 0 10px}
-#intro p{margin:0 0 20px;font-size:17px;max-width:34ch}
+#intro p{text-wrap:balance;margin:0 0 20px;font-size:17px;max-width:34ch}
 #start{min-height:52px;margin:0 8px 8px 0;padding:0 28px;border-radius:26px;background:var(--sun);color:#2b1a08;font-weight:600;font-size:18px;visibility:hidden;pointer-events:auto}
 .exploring #start{min-height:44px;padding:0 20px;font-size:16px}
 #intro #tip{margin:6px 0 0;max-width:none;font-size:15px;visibility:hidden}
@@ -54,7 +54,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 </style>
 <section id="intro">
   <h1>Vespera Town</h1>
-  <p>A small harbour town on a hillside by the sea. Climb the stairs to the square, or cross the bay and look back from the hill.</p>
+  <p>A small harbour town on a hillside by the sea.<br>Walk anywhere, from sunrise to starlight.</p>
   <button id="start" type="button">Walk into town</button><button id="install" type="button" hidden>Install app</button>
   <div id="status" role="status">Building the town…</div>
   <p id="tip"><span class="mouse">Or drag to turn the town, right-drag to move, scroll to zoom.</span><span class="touch">Or drag to move over the town, two fingers to turn and zoom.</span></p>

@@ -13,7 +13,9 @@ export function buildTerrain() {
   const grass = ['#8fae58', '#7da24f', '#a0b663', '#6f9549'].map(rgb), forest = rgb('#4f7a45');
   const paving = ['#cdbb97', '#c2ae88', '#d6c6a3', '#b9a47e'].map(rgb);
   const rock = rgb('#9b8d7b'), rockDark = rgb('#7f7468'), sand = rgb('#ecd6a2'), wet = rgb('#d3b885'), pale = rgb('#c9c3b8');
+  const lightSand = rgb('#f6e7c4'), dryGrass = rgb('#b9b272');
   const mix = (a, c, t) => a.map((v, i) => lerp(v, c[i], t));
+  let onBeach = 0;                            // how much of the last coloured face is beach
   const color = (p, q, r) => {
     const cx = (p[0] + q[0] + r[0]) / 3, cy = (p[1] + q[1] + r[1]) / 3, cz = (p[2] + q[2] + r[2]) / 3;
     const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
@@ -26,8 +28,13 @@ export function buildTerrain() {
     const green = cx < -350 ? Math.min(1, sandAt(cx, cz, 60) * 3) : 0;           // only grass at the far end of the beach
     c = mix(c, R.chance(0.5) ? rock : rockDark, smoothstep(0.2, 0.36, slope) * (1 - green));
     c = mix(c, sand, smoothstep(1.9, 1.3, cy) * smoothstep(0.3, 0.12, slope));
-    const onBeach = smoothstep(0.35, 0.65, sandAt(cx, cz) + noise(cx * 0.3, cz * 0.3) * 0.5) * smoothstep(0.3, 0.15, slope);
-    if (onBeach) c = mix(c, mix(shade(sand, 0.96 + noise(cx * 0.2, cz * 0.2) * 0.06), wet, smoothstep(1, 0.3, cy)), onBeach);
+    // The beach: pale on the dunes, darker at the water, with dry grass where it meets the green.
+    const beach = sandAt(cx, cz);
+    onBeach = beach && smoothstep(0.25, 0.75, beach + noise(cx * 0.3, cz * 0.3) * (0.6 - beach * 0.5)) * smoothstep(0.3, 0.15, slope);
+    if (onBeach) {
+      const dry = mix(sand, lightSand, smoothstep(1.2, 3, cy + noise(cx * 0.13, cz * 0.13) * 0.9));
+      c = mix(mix(c, dryGrass, smoothstep(0, 0.5, onBeach)), mix(shade(dry, 0.97 + noise(cx * 0.2, cz * 0.2) * 0.05), wet, smoothstep(1, 0.3, cy)), smoothstep(0.3, 1, onBeach));
+    }
     // Yards between the houses are earth and stone, with some green left over.
     if (Math.abs(cx) < 125 && cz > -170 && cy > 1.8) {
       const near = pathDistance(cx, cz), yard = noise(cx * 0.13, cz * 0.13 + 30);
@@ -49,17 +56,22 @@ export function buildTerrain() {
     corners.set(key, [x, y, z]);
     return corners.get(key);
   };
+  const face = (p, q, r, paint) => {
+    onBeach = 0;
+    const c = paint(p, q, r);
+    b.tri(p, q, r, c, -onBeach);
+  };
   const cell = (i0, i1, j0, j1, paint = color) => {
     const a = at(i0, j0), c = at(i1, j0), d = at(i0, j1), e = at(i1, j1);
     if (Math.max(a[1], c[1], d[1], e[1]) < -9) return;                         // deep sea floor
     if ([a, c, d, e].every((p) => squareAt(p[0], p[2])) && a[1] < 0) return;   // under the quay
     // Big cells that people can walk on are split the same way as in terrainHeight().
     if ((i0 + j0) % 2 || (j1 <= last && zs[j1] > NORTH)) {
-      b.tri(a, d, c, paint(a, d, c));
-      b.tri(d, e, c, paint(d, e, c));
+      face(a, d, c, paint);
+      face(d, e, c, paint);
     } else {
-      b.tri(a, d, e, paint(a, d, e));
-      b.tri(a, e, c, paint(a, e, c));
+      face(a, d, e, paint);
+      face(a, e, c, paint);
     }
   };
   const { farX, farZ } = GRID;
@@ -131,11 +143,32 @@ function shapes() {
       b.box(0.3, 1.2, 0, 0.8, 0.25, 0.4, '#8fb058');
     }),
     rock: make((b) => blob(b, 0, 0, 0, 1, 0.75, '#a29482', 6)),
+    tuft: make((b) => {                       // beach grass: thin blades that lean outward, seen from both sides
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4, r = 0.05 + i * 0.03, s = Math.sin(a), c = Math.cos(a), lean = 0.15 + (i % 4) * 0.11, tall = 0.75 - (i % 3) * 0.14;
+        const p = [s * r + c * 0.06, -0.1, c * r - s * 0.06], q = [s * r - c * 0.06, -0.1, c * r + s * 0.06], tip = [s * (r + lean), tall, c * (r + lean)], green = ['#d0c888', '#9db565', '#b0bb70'][i % 3];
+        b.tri(p, q, tip, green);
+        b.tri(q, p, tip, green);
+      }
+    }),
+    shell: make((b) => {                      // a small open fan
+      const rim = Array.from({ length: 6 }, (_, i) => [Math.sin(i * 0.5 - 1.25), 0.1 + (i % 2) * 0.12, Math.cos(i * 0.5 - 1.25)]);
+      for (let i = 0; i < 5; i++) b.tri([0, 0.3, -0.15], rim[i], rim[i + 1], i % 2 ? '#fff3e6' : '#f3cdb8');
+    }),
+    driftwood: make((b) => {                  // a bent trunk 2.4 m long and a branch
+      const limb = (points) => {              // each point: x, y, z, thickness
+        const at = ([x, y, z, r], k) => [x, y + Math.cos(k * TAU / 6) * r, z + Math.sin(k * TAU / 6) * r];
+        for (let i = 1; i < points.length; i++) for (let k = 0; k < 6; k++) b.quad(at(points[i - 1], k), at(points[i - 1], k + 1), at(points[i], k + 1), at(points[i], k), k % 2 ? '#d3c5ad' : '#bfae94');
+        for (let k = 1; k < 5; k++) b.tri(at(points[0], 0), at(points[0], k + 1), at(points[0], k), '#e2d5bc');
+      };
+      limb([[-1.2, 0.14, -0.1, 0.17], [-0.4, 0.17, 0.05, 0.2], [0.45, 0.13, 0, 0.15], [1.2, 0.24, -0.22, 0.04]]);
+      limb([[-0.1, 0.2, 0.05, 0.09], [0.35, 0.36, 0.38, 0.07], [0.7, 0.42, 0.72, 0.02]]);
+    }),
   };
 }
 
 export function buildPlants(material, small) {
-  const lists = { cypress: [], pine: [], olive: [], fir: [], bush: [], flower: [], vine: [], rock: [] };
+  const lists = { cypress: [], pine: [], olive: [], fir: [], bush: [], flower: [], vine: [], rock: [], tuft: [], shell: [], driftwood: [] };
   const put = (kind, x, z, size, { y = terrainHeight(x, z) - 0.1, tall = 1, tint = 1, color } = {}) => {
     lists[kind].push({ x, y, z, size, tall, turn: R.range(0, TAU), tint: color ?? [tint, tint, tint] });
   };
@@ -289,6 +322,34 @@ export function buildPlants(material, small) {
       put('rock', rx, rz, s, { y: terrainHeight(rx, rz) - s * 0.1, tint: R.range(0.8, 1.1) });
     }
   }
+  // The beach: grass, flowers and low bushes where the sand ends, driftwood, shells and pebbles on the sand.
+  R = makeRandom(10);
+  const isEdge = (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
+    const ex = x + Math.sin(k * TAU / 8) * 7, ez = z + Math.cos(k * TAU / 8) * 7;
+    return !sandAt(ex, ez) !== !sandAt(x, z) && terrainHeight(ex, ez) > 1.4;
+  });
+  const seaPetals = ['#f7a8c4', '#ffffff', '#f58fb0', '#d9b8f0'].map(rgb);
+  for (let i = 0; i < 9000 * amount; i++) {
+    const x = R.range(-405, -192), z = R.range(-112, -24), y = terrainHeight(x, z), clump = noise(x * 0.16, z * 0.16 + 40), kind = R.next();
+    if (!sandAt(x, z, 8) || y < 1.5 || slopeAt(x, z) > 0.5 || !isEdge(x, z) || R.next() > smoothstep(-0.25, 0.45, clump)) continue;
+    if (kind < 0.5) for (let n = R.int(1, 4); n > 0; n--) {
+      const tx = x + R.range(-0.8, 0.8), tz = z + R.range(-0.8, 0.8);
+      put('tuft', tx, tz, R.range(0.7, 1.5), { y: terrainHeight(tx, tz), tint: R.range(0.85, 1.12) });
+    }
+    else if (kind < 0.62 && clump > 0.1) put('flower', x, z, R.range(1, 1.7), { y: y - 0.03, color: R.pick(seaPetals) });
+    else if (kind < 0.635) put('bush', x, z, R.range(0.6, 1), { color: [0.95, 1, 1.05] });
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = R.range(-365, -205), z = R.range(-100, -40), y = terrainHeight(x, z);
+    if (!sandAt(x, z) || y < 0.45 || y > 2.2) continue;
+    if (y < 1.1) put('shell', x, z, R.range(0.07, 0.13), { y: y + 0.01, tint: R.range(0.85, 1.05) });
+    else if (R.chance(0.09)) put('rock', x, z, R.range(0.08, 0.22), { y, tint: R.range(0.9, 1.25) });
+  }
+  for (const [x, z, turn, size] of [[-318, -89, 0.5, 1.3], [-262, -72, -0.35, 1.1], [-352, -83.5, 0.1, 1], [-233, -58, -0.8, 0.9]]) {
+    put('driftwood', x, z, size, { y: terrainHeight(x, z) - 0.04 });
+    lists.driftwood.at(-1).turn = turn;
+    for (const s of [-0.8, -0.3, 0.2, 0.7]) addPost(x + Math.cos(turn) * s * size, z - Math.sin(turn) * s * size, 0.12);
+  }
   R = numbers;
   changeLand(layBackSlope);
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
@@ -321,7 +382,7 @@ export function buildPlants(material, small) {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, c.setRGB(...t.tint));
     });
-    mesh.castShadow = kind !== 'flower';
+    mesh.castShadow = !['flower', 'tuft', 'shell'].includes(kind);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);

@@ -1,7 +1,7 @@
 // Sky, sun, moon, clouds and sea, all driven by the hour of the day.
 import * as THREE from 'three';
 import { makeRandom, clamp, lerp, smoothstep } from './util.js';
-import { landDistance, isBlocked, terrainHeight, GRID } from './layout.js';
+import { landDistance, isBlocked, terrainHeight, sandAt, GRID } from './layout.js';
 import { uniforms } from './lights.js';
 
 // hour, sky top, horizon, sunlight, sun strength, light from the sky, light from the ground, their strength, sea
@@ -27,6 +27,7 @@ export function buildSky(scene, small) {
   const now = { top: new THREE.Color(), horizon: new THREE.Color(), sun: new THREE.Color(), sea: new THREE.Color() };
   const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3(), lastShadow = new THREE.Vector3();
   const haze = 0.00125;
+  uniforms.uHorizon.value = now.horizon;
   scene.fog = new THREE.FogExp2('#ffffff', haze);
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1700, 32, 20), new THREE.ShaderMaterial({
@@ -146,17 +147,18 @@ export function buildSky(scene, small) {
 }
 
 function buildSea(now, sunDir, moonDir, fog) {
-  // Fine near the coast, coarse far away. "deep" stores the water depth.
-  const xs = GRID.xs.filter((_, i) => i % 2 === 0), zs = [...GRID.zs.filter((z) => z > -190 && z < 66)].filter((_, i) => i % 2 === 0);
+  // Fine near the coast and finest at the beach, coarse far away. "deep" stores the water depth, "clear" is 1 at the beach.
+  const xs = GRID.xs.filter((x, i) => i % 2 === 0 || (x > -420 && x < -190)), zs = [...GRID.zs.filter((z) => z > -190 && z < 66)].filter((_, i) => i % 2 === 0);
   let step = 7.2;
   while (zs.at(-1) < 1500) { step *= 1.14; zs.push(zs.at(-1) + step); }
   xs.unshift(-1600); xs.push(1600);
-  const pos = [], deep = [], index = [];
+  const pos = [], deep = [], clear = [], index = [];
   zs.forEach((z, j) => xs.forEach((x, i) => {
-    const jitter = (k) => (Math.abs(x) < 290 && z < 100 ? Math.sin(i * 12.9 + j * 78.2 + k) * 1.9 : 0);
+    const column = GRID.xs.indexOf(x) / 2 + 1, jitter = (k) => (Math.abs(x) < 290 && z < 100 ? Math.sin(column * 12.9 + j * 78.2 + k) * 1.9 : 0);
     const px = x + jitter(0), pz = z + jitter(2);
     pos.push(px, 0, pz);
     deep.push(pz > 88 ? 11 : -terrainHeight(px, pz));
+    clear.push(sandAt(px, pz, 70));
     if (i && j) {
       const a = (j - 1) * xs.length + i - 1, b = a + 1, c = j * xs.length + i - 1, d = c + 1;
       index.push(a, c, b, b, c, d);
@@ -165,6 +167,7 @@ function buildSea(now, sunDir, moonDir, fog) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('deep', new THREE.Float32BufferAttribute(deep, 1));
+  g.setAttribute('clear', new THREE.Float32BufferAttribute(clear, 1));
   g.setIndex(index);
   // What reflections see: for every 10 m of shore, six points going inland (z, height, houses there?).
   const inland = [0, 13, 26, 42, 60, 80], scan = new Float32Array(24 * 6 * 4);
@@ -186,15 +189,18 @@ function buildSea(now, sunDir, moonDir, fog) {
       sunDir: { value: sunDir }, moonDir: { value: moonDir }, fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       front: { value: fronts },
     },
-    vertexShader: `attribute float deep; uniform float uTime; varying vec3 place; varying float vDeep;
+    vertexShader: `attribute float deep, clear; uniform float uTime; varying vec3 place; varying float vDeep, vClear;
       void main() {
         vec3 p = position;
         float k = smoothstep(0.0, 4.0, deep) * 0.24;
         p.y += k * (sin(p.x * 0.21 + uTime * 0.9) + sin(p.z * 0.27 - uTime * 0.7 + p.x * 0.09) + 0.6 * sin((p.x + p.z) * 0.43 + uTime * 1.3)) - 0.12;
-        place = p; vDeep = deep;
+        // At the beach the water slowly runs up the sand and back.
+        float swash = clear * smoothstep(2.5, 0.0, deep) * (0.09 * sin(uTime * 0.75 + p.x * 0.05 + 2.2 * sin(p.x * 0.09)) + 0.06 * sin(uTime * 0.47 - p.x * 0.13) + 0.05);
+        p.y += swash;
+        place = p; vDeep = deep + swash; vClear = clear;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
-    fragmentShader: `varying vec3 place; varying float vDeep;
+    fragmentShader: `varying vec3 place; varying float vDeep, vClear;
       uniform float uTime, uNight, uWindows, fogDensity; uniform sampler2D front;
       uniform vec3 sea, top, horizon, sunColor, sunDir, moonDir, fogColor;
       float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
@@ -223,6 +229,33 @@ function buildSea(now, sunDir, moonDir, fog) {
         }
         return vec4(sum, cover);
       }
+      float cell(vec2 q) {                      // a random number for a whole-number place, the same on every graphics card
+        ivec2 i = ivec2(q); uint n = uint(i.x) * 1597334673u ^ uint(i.y) * 3812015801u;
+        n = (n ^ (n >> 15u)) * 2246822519u;
+        return float((n ^ (n >> 13u)) >> 8u) / 16777216.0;
+      }
+      float smoothNoise(vec2 q) {               // 0 to 1
+        vec2 i = floor(q), f = fract(q); f *= f * (3.0 - 2.0 * f);
+        return mix(mix(cell(i), cell(i + vec2(1.0, 0.0)), f.x), mix(cell(i + vec2(0.0, 1.0)), cell(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      // White water at the beach. Each wave is made of pieces of different length that come at different times,
+      // roll in, spread out and break up into a net of bubbles.
+      float beachFoam(vec2 p, float dist) {
+        float t = uTime, along = dot(p, vec2(0.95, 0.3));
+        vec2 q = p + vec2(smoothNoise(p * 0.7 + t * 0.12), smoothNoise(p * 0.7 + 9.0 - t * 0.1)) * 1.6;
+        float net = 1.0 - abs(2.0 * smoothNoise(q * 1.1) - 1.0), fine = smoothNoise(q * 3.1);
+        float bubbles = mix(smoothstep(0.55, 0.9, net * 0.8 + fine * 0.3), 0.35, smoothstep(25.0, 90.0, dist));
+        float roll = vDeep * 0.5 + t * 0.07 + 0.8 * smoothNoise(vec2(along * 0.04, t * 0.015)) + 0.25 * smoothNoise(vec2(along * 0.17, 3.0 + t * 0.03)) + fine * 0.04;
+        float wave = fract(roll), id = floor(roll);
+        float here = smoothstep(0.36, 0.6, smoothNoise(vec2(along * 0.075 + id * 17.3, id * 5.7)));      // which stretches of the shore this wave has
+        float wide = 0.08 + 0.2 * smoothNoise(vec2(along * 0.21 + id * 7.1, id * 3.3));
+        float front = smoothstep(0.0, 0.07, wave) * smoothstep(wide + 0.06, wide * 0.4, wave) * (0.7 + 0.4 * smoothstep(0.2, 0.6, fine + net * 0.3));
+        float trail = smoothstep(0.03, wide, wave) * smoothstep(0.8, wide, wave) * bubbles;
+        float edge = 0.14 + 1.5 * smoothNoise(vec2(along * 0.16, t * 0.11)) * smoothNoise(vec2(along * 0.05 + 40.0, t * 0.07)) + 0.2 * fine;
+        float rim = smoothstep(edge, edge * 0.35, vDeep) * mix(0.85, bubbles, smoothstep(0.02, edge, vDeep) * 0.7);
+        float left = smoothstep(0.42, 0.7, smoothNoise(p * 0.13 + vec2(t * 0.03, -t * 0.02))) * smoothstep(2.0, 0.4, vDeep) * bubbles * 0.9;     // patches that older waves left
+        return max(max(rim, left), max(front, trail * 0.95) * here * smoothstep(2.6, 1.2, vDeep));
+      }
       void main() {
         vec3 view = normalize(place - cameraPosition);
         float dist = length(place - cameraPosition);
@@ -238,6 +271,15 @@ function buildSea(now, sunDir, moonDir, fog) {
         float shallow = exp(-max(vDeep, 0.0) * 0.42);
         vec3 lightNow = mix(vec3(0.5), horizon, 0.7);
         vec3 body = mix(sea, vec3(0.16, 0.62, 0.6) * (0.25 + lightNow * 0.75) * (1.0 - uNight * 0.8), shallow * 0.75);
+        // Clear water over sand: pale at the edge, then turquoise, then the blue of the sea, with a moving net of light.
+        float near = max(vDeep, 0.0);
+        vec3 sandy = mix(vec3(0.6, 0.8, 0.62), vec3(0.13, 0.62, 0.6), smoothstep(0.0, 1.1, near));
+        sandy = mix(sandy, vec3(0.03, 0.4, 0.54), smoothstep(0.9, 3.4, near)) * (0.25 + lightNow * 0.75) * (1.0 - uNight * 0.8);
+        float net = sin(p.x * 1.1 + 1.3 * sin(p.y * 1.3 + w * 0.9)) * sin(p.y * 1.2 + 1.3 * sin(p.x * 0.9 - w * 0.7));
+        sandy *= 1.0 + 0.5 * pow(1.0 - abs(net), 6.0) * smoothstep(0.1, 0.6, near) * exp(-dist * 0.025) * (1.0 - uNight);
+        float clearly = vClear * smoothstep(6.5, 1.5, near);
+        body = mix(body, sandy, clearly);
+        fresnel *= 1.0 - 0.45 * clearly;
         body *= 0.9 + 0.55 * (flatN.x * 0.6 + flatN.z * 0.8) + 0.05;
         vec3 sky = mix(horizon, top, pow(smoothstep(0.0, 0.62, r.y), 0.62));
         vec4 lights = place.z > -60.0 ? townLight(place, r) : vec4(0.0);
@@ -252,7 +294,8 @@ function buildSea(now, sunDir, moonDir, fog) {
 
         float edge = vDeep + 0.35 * sin(p.x * 0.55 + p.y * 0.4 + w * 0.8) + 0.2 * sin(p.x * 1.7 - p.y * 1.3 + w);
         float foam = smoothstep(0.75, 0.45, edge) * 0.8 + smoothstep(0.16, 0.0, abs(edge - 1.35)) * 0.15;
-        c = mix(c, (horizon * 0.5 + 0.5) * mix(1.0, 0.35, uNight), clamp(foam, 0.0, 0.85));
+        if (vClear > 0.2 && vDeep < 4.0) foam = mix(foam, beachFoam(p, dist), smoothstep(0.2, 0.7, vClear));
+        c = mix(c, (horizon * 0.5 + 0.5) * mix(1.0, 0.35, uNight), clamp(foam, 0.0, 0.85 + 0.1 * vClear));
 
         float f = fogDensity * dist;
         c = mix(c, fogColor, 1.0 - exp(-f * f));
