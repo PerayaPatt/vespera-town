@@ -2,7 +2,7 @@
 // town.js builds the plain body. Every part here is drawn in the frame of the church, or of a wall that faces +z.
 import { shade } from './util.js';
 
-const TAU = Math.PI * 2, PALE = '#f8efdc', SAND = '#dcc9a4', ROSE = '#c98f7a', DARK = '#7f9188', LEAD = '#6f9490', GOLD = '#f2c14e', OAK = '#6a4128';
+const TAU = Math.PI * 2, PALE = '#f8efdc', SAND = '#dcc9a4', ROSE = '#c98f7a', SOFT = '#b9c0b0', LEAD = '#6f9490', GOLD = '#f2c14e', OAK = '#6a4128';
 const PANES = ['#2f74a8', '#c64a3e', '#e3ac3c', '#3f9478'];
 const STAINED = 1.2;                           // this glow lights a window in its own colour
 
@@ -89,13 +89,21 @@ function cornice(b, x0, x1, y) {
 }
 // A pillar against the wall that gets thinner in two steps, with a point on top when tip is given.
 function buttress(b, x, h, wide, deep, tip) {
-  for (let i = 0, y = 0; y < h * 0.62; i++, y += 0.9) b.box(x, y, deep / 2, wide, Math.min(0.9, h * 0.62 - y), deep, i % 2 ? DARK : PALE);
+  for (let i = 0, y = 0; y < h * 0.62; i++, y += 0.9) b.box(x, y, deep / 2, wide, Math.min(0.9, h * 0.62 - y), deep, i % 2 ? SOFT : PALE);
   b.box(x, h * 0.62, deep * 0.52, wide + 0.12, 0.16, deep + 0.1, PALE, 0, true);
   b.box(x, h * 0.62 + 0.16, deep * 0.3, wide * 0.8, h * 0.38 - 0.16, deep * 0.6, PALE);
   if (tip) { b.column(x, h, deep * 0.3, wide * 0.62, 0, tip, 4, PALE, 0, Math.PI / 4); b.gem(x, h + tip, deep * 0.3, 0.13, GOLD); }
   else b.box(x, h, deep * 0.32, wide, 0.16, deep * 0.72, SAND, 0, true);
 }
 
+// A small round window with eight coloured panes.
+function oculus(b, y, z, r) {
+  const at = (i) => [Math.cos((i / 8) * TAU) * r, y + Math.sin((i / 8) * TAU) * r, z];
+  for (let i = 0; i < 8; i++) b.tri([0, y, z], at(i), at(i + 1), PANES[i % 4], STAINED);
+  fill(b, circle(0, y, r * 0.38, 8), z + 0.02, PANES[2], STAINED);
+  ring(b, 0, y, z, r * 0.36, 0.07, 0.05, PALE, 8);
+  ring(b, 0, y, z - 0.03, r - 0.03, 0.2, 0.24, ROSE);
+}
 function roseWindow(b, y) {
   const n = 12, at = (i, r) => [Math.cos((i / n) * TAU) * r, y + Math.sin((i / n) * TAU) * r];
   for (let i = 0; i < n; i++) {
@@ -122,18 +130,17 @@ function front(b) {
   // The big gable with a round window.
   b.tri([6.3, 13.5, -0.05], [-6.3, 13.5, -0.05], [0, 18, -0.05], SAND);       // its back, seen from the mountain
   gable(b, 6.2, 13.6, 18.1, -0.1, 0.4, 0.6, PALE);
-  fill(b, circle(0, 15.3, 0.75), 0.06, PANES[0], STAINED);
-  ring(b, 0, 15.3, 0.03, 0.72, 0.22, 0.25, ROSE);
+  oculus(b, 15.3, 0.06, 0.75);
   for (const s of [-1, 1]) for (const t of [0.28, 0.52, 0.76]) b.gem(s * 6.2 * (1 - t), 13.95 + 4.5 * t, 0.2, 0.2, PALE);
   cross(b, 0, 18.1, 0.25, 1.7);
   for (const [x, h] of [[-10.2, 11.2], [-5.6, 17.2], [5.6, 17.2], [10.2, 11.2]]) b.gem(x, h, 0.1, 0.17, GOLD);
 }
 
-function dome(b, z) {
+export function decorateDome(b, z) {
   const spot = (a, r, y) => [Math.sin(a) * r, y, z + Math.cos(a) * r];
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU, corner = a + TAU / 16;
-    b.at(...spot(a, 6.12, 0), a, () => { b.at(0, 14, 0, 0, () => stainedWindow(b, 0, 0, 0, 1.3, 2.1)); cornice(b, -2.5, 2.5, 17.7); });
+    b.at(...spot(a, 6.12, 0), a, () => { if (k) stainedWindow(b, 0, 14.15, 0, 1.3, 1.95); cornice(b, -2.5, 2.5, 17.7); });     // the roof of the nave covers the front one
     b.column(...spot(corner, 6.6, 12), 0.34, 0.3, 6.2, 6, SAND);
     // A stone rib that follows the curve of the dome up to the lantern.
     for (let j = 0; j < 7; j++) {
@@ -147,6 +154,17 @@ function dome(b, z) {
   b.column(0, 28.1, z, 1.1, 1.4, 0.22, 8, PALE);
   b.gem(0, 30.4, z, 0.4, GOLD);
   cross(b, 0, 30.6, z, 1.5);
+}
+
+// The end wall of an arm of the church, with three windows and a gable.
+function armEnd(b) {
+  stainedWindow(b, 0, 2.5, 0, 2, 4, 0.3);
+  for (const x of [-3.2, 3.2]) stainedWindow(b, x, 3, 0, 0.9, 2.8);
+  for (const x of [-5.1, 5.1]) b.at(0, 0.3, 0, 0, () => buttress(b, x, 10, 0.9, 0.6, 2));
+  cornice(b, -4.6, 4.6, 9.75);
+  gable(b, 5.7, 10.1, 13.1, 0.02, 0.34, 0.4, PALE);
+  oculus(b, 11.15, 0.05, 0.6);
+  cross(b, 0, 13.1, 0.2, 1.2);
 }
 
 // Buttresses along the sides, in the frame of the church. People bump into them.
@@ -163,25 +181,17 @@ export function decorateChurch(b) {
       for (const z of [2.5, 6, 9.5, 13]) stainedWindow(b, -s * z, 10.7, 0, 0.8, 1.5, 0.15);
       cornice(b, s < 0 ? -0.5 : -15, s < 0 ? 15 : 0.5, 13.3);
     });
-    b.at(s * 12.5, 0, -7, (s * Math.PI) / 2, () => {             // ends of the crossing
-      stainedWindow(b, 0, 2.5, 0, 2, 4, 0.3);
-      for (const x of [-3.2, 3.2]) stainedWindow(b, x, 3, 0, 0.9, 2.8);
-      for (const x of [-5.1, 5.1]) b.at(0, 0.3, 0, 0, () => buttress(b, x, 10, 0.9, 0.6, 2));
-      cornice(b, -4.6, 4.6, 9.75);
-      gable(b, 5.7, 10.1, 13.1, 0.02, 0.34, 0.4, PALE);
-      fill(b, circle(0, 11.15, 0.6), 0.05, PANES[2], STAINED);
-      ring(b, 0, 11.15, 0.02, 0.58, 0.18, 0.2, ROSE);
-      cross(b, 0, 13.1, 0.2, 1.2);
-    });
+    b.at(s * 9.6, 0, -12.5, Math.PI, () => stainedWindow(b, 0, 2.9, 0, 1.3, 3.6));
   }
-  b.at(0, 0, -15.32, Math.PI, () => {                            // the back
-    stainedWindow(b, 0, 3, 0, 1.8, 5, 0.3);
-    for (const x of [-3.1, 3.1]) stainedWindow(b, x, 3, 0, 1.2, 4);
-    fill(b, circle(0, 11.6, 0.95), 0.03, PANES[1], STAINED);
-    ring(b, 0, 11.6, 0, 0.92, 0.25, 0.25, ROSE);
-    gable(b, 5.9, 13.7, 17.3, 0.08, 0.36, 0.4, PALE);
+  for (const [x, z, turn] of [[12.5, -7, Math.PI / 2], [-12.5, -7, -Math.PI / 2], [0, -15.3, Math.PI]]) b.at(x, 0, z, turn, () => armEnd(b));
+  // The crossing: a cornice on every side, a small point on every corner, and cornices along the side arms.
+  for (let i = 0; i < 4; i++) b.at(0, 0, -7, (i * Math.PI) / 2, () => {
+    b.at(0, 0, 6.6, 0, () => cornice(b, -6.6, 6.6, 13.54));
+    if (i % 2 === 0) b.at(0, 0, 5.5, 0, () => { cornice(b, -12.5, -6.6, 9.75); cornice(b, 6.6, 12.5, 9.75); });
+    b.column(6.2, 14.05, 6.2, 0.5, 0.45, 0.35, 4, PALE, 0, Math.PI / 4);
+    b.column(6.2, 14.4, 6.2, 0.45, 0, 1.1, 4, PALE, 0, Math.PI / 4);
+    b.gem(6.2, 15.5, 6.2, 0.11, GOLD);
   });
-  dome(b, -7);
 }
 
 export function decorateTower(b) {
