@@ -1,7 +1,7 @@
 // Land, trees, rocks, boats and the gulls in the sky.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
-import { GRID, NORTH, LANES, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, laneAt, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layBackSlope, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
+import { GRID, NORTH, LANES, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, solids, isNewLand, addPost, addRocks, laneAt, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layBackSlope, layEastSide, layWestSide, layKnolls, layTrail, layBeachPath } from './layout.js';
 
 let R = makeRandom(1416831465);               // another number gives other places for the plants
 const TAU = Math.PI * 2;
@@ -350,17 +350,38 @@ export function buildPlants(material, small) {
     lists.driftwood.at(-1).turn = turn;
     for (const s of [-0.8, -0.3, 0.2, 0.7]) addPost(x + Math.cos(turn) * s * size, z - Math.sin(turn) * s * size, 0.12);
   }
-  R = numbers;
-  changeLand(layBackSlope);
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const gaps = LANES.filter((p) => p.trail).flatMap((p) => Array.from({ length: Math.floor(p.length / 18) }, (_, i) => laneAt(p, 18 * i + 12)));
+  changeLand(layBackSlope, layBeachPath);
+  // The vineyards beside the paths are planted again, so that every row follows the path. s is measured along the path.
+  R = makeRandom(11);
+  lists.vine = lists.vine.filter((t) => t.x > -20 && t.x < 41);
+  for (const [name, side, from, to, rows] of [['beach path', 1, 27, 62, 9], ['beach path', 1, 67, 90, 8], ['trail to the top road', -1, 92, 128, 9]]) {
+    const path = LANES.find((p) => p.name === name);
+    for (let r = 0; r < rows; r++) {
+      const far = path.half + 3 + r * 2.5, end = to + R.range(-3, 3);
+      let last = null;
+      for (let s = from + R.range(-3, 3); s < end; s += 0.3) {
+        const p = laneAt(path, s), x = p.x - p.tz * side * far, z = p.z + p.tx * side * far;
+        if (last && Math.hypot(x - last[0], z - last[1]) < 1.7) continue;
+        last = [x, z];
+        if (!free(x, z, 3) || isBlocked(x, z, 2.5) || path.samples.some((q) => Math.hypot(q.x - x, q.z - z) < far - 0.4)) continue;
+        put('vine', x, z, 1, { tint: R.range(0.88, 1.1) });
+        lists.vine.at(-1).turn = Math.atan2(-p.tz, p.tx);
+      }
+    }
+  }
+  R = numbers;
   const inGap = (t) => t.z < -188 && gaps.some((g) => {
     const wx = TOWN.x - g.x, wz = TOWN.z - g.z, w = Math.hypot(wx, wz), dx = t.x - g.x, dz = t.z - g.z;
     const on = (dx * wx + dz * wz) / w, off = Math.abs(dx * wz - dz * wx) / w;      // along and beside the line of sight
     return on > 0 && on < 70 && off < 2 + 0.12 * on && t.y + 6.3 * t.size > lerp(g.y + 1.7, 25, on / w);
   });
+  const homes = solids.filter((o) => o.moved);
   const inTheWay = (kind, t) => {
-    const dx = t.x - SUMMIT.x, dz = t.z - SUMMIT.z, d = Math.hypot(dx, dz), wide = kind === 'fir' ? 2.1 * t.size : 1.4;
+    const dx = t.x - SUMMIT.x, dz = t.z - SUMMIT.z, d = Math.hypot(dx, dz), wide = kind === 'fir' ? 2.1 * t.size : kind === 'rock' ? 1.2 * t.size : 1.4;
+    if (homes.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < o.reach + wide)) return true;
+    if (['cypress', 'pine', 'olive', 'bush', 'rock'].includes(kind) && close(lists.vine, t, t.x, t.z, 2.2)) return true;
     if (d < SUMMIT.r + 1 + wide || nearLanes(t.x, t.z).some((p) => p.path.trail && p.d < p.path.half + wide)) return true;
     if (['fir', 'pine', 'cypress'].includes(kind) && inGap(t)) return true;
     return kind === 'fir' && Math.abs(Math.atan2(dx, dz) - toTown) < 0.6 && t.y + 6.3 * t.size > SUMMIT.y + 1.7 - 0.36 * d;

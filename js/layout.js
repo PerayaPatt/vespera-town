@@ -473,6 +473,33 @@ export function layTrail() {
   }));
 }
 
+// ---------- Path to the beach ----------
+// From the vineyards, round the back of the beach, to the path to the lighthouse. It is laid last of all, so nothing else has to move.
+// Houses behind the town that take a place beside a path and face it: from x, z to x, z.
+const MOVED = [
+  [-47.8, -199, -48.2, -202.4], [-56.3, -220.3, -57.5, -218], [-33.3, -230.4, -35, -229.5], [-85, -197.6, -86.3, -194.7],
+  [-130, -194.8, -130.6, -188.3], [-128.3, -159.8, -135.6, -166.1], [-169.4, -171.2, -164.6, -169.5], [-216.7, -142.2, -215.6, -132.8],
+  [92.2, -117.8, 92.4, -117.8], [95, -134, 93, -134], [94.1, -156.4, 92.2, -156.5], [103.6, -178.2, 96.8, -178],
+  [73.9, -135.8, 75.6, -136], [61.7, -158, 72.6, -155], [69.1, -172.2, 76, -172.5], [64.5, -192.2, 71.5, -189]];
+export const willMove = (x, z) => MOVED.some(([fx, fz]) => Math.hypot(fx - x, fz - z) < 0.3);
+export function layBeachPath() {
+  lane('beach path', 1.6, [[-40, -213], [-54, -210], [-70, -206.5], [-88, -203], [-104, -197], [-118, -187], [-134, -176], [-152, -168], [-168, -158], [-182, -146], [-196, -137], [-210, -126], [-223, -113],
+    [-233, -101], [-238, -91], [-235, -83], [-226, -81.5], [-212, -87], [-198, -93], [-184, -94.5], [-172, -89.4]], { country: true, trail: true, ground: terrainHeight });
+  const left = [];                                     // where houses stood before
+  for (const [fx, fz, x, z] of MOVED) {
+    const home = solids.find((o) => o.kind === 'house' && Math.hypot(o.x - fx, o.z - fz) < 0.3);
+    const [near] = LANES.flatMap((p) => p.samples).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z));
+    const turn = Math.atan2(near.x - x, near.z - z);
+    left.push({ ...home });
+    Object.assign(home, { x, z, turn, s: Math.sin(turn), c: Math.cos(turn), moved: true });
+  }
+  const { xs, zs, h } = GRID, stood = (x, z) => left.some((o) => Math.hypot(x - o.x, z - o.z) < o.reach + 1);
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    const near = nearLanes(x, z).filter((p) => p.path.trail && p.d < p.path.half + 7);
+    if (near.some((p) => p.path === LANES.at(-1) || stood(x, z)) && !isBlocked(x, z, 0.8)) h[j * xs.length + i] = levelled(x, z, h[j * xs.length + i]);
+  }));
+}
+
 // ---------- Walking surface ----------
 // Round floors that stand a little above the ground: the two lookouts and the foot of the lighthouse.
 const FLOORS = [[VIEWPOINT, VIEWPOINT.r], [LIGHTHOUSE, 4.9], [SUMMIT, SUMMIT.r]];

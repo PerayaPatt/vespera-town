@@ -83,13 +83,13 @@ function findFlocks(plants, small) {
     const { x, z, tx, tz } = laneAt(path, s), rise = pointHeight(x + tx, z + tz) - pointHeight(x - tx, z - tz);
     if (Math.abs(rise) < 0.12 && apart(x, z, 14)) ground(['sparrow', 'sparrow', 'tit'], R.int(2, 3), x, z, 1, 0.15, 18, 6);
   }
-  // Forest: on the mountain trail, and on top of the trees along it.
+  // Forest: on the mountain trail and the path to the beach, and on top of the trees along it.
   const trail = [];
   for (const path of LANES) if (path.trail) {
     for (let s = 0; s < path.length; s += 5) trail.push(laneAt(path, s));
     for (let s = 16; s < path.length - 8; s += R.range(20, 34)) {
       const { x, z } = laneAt(path, s);
-      ground(['robin', 'tit'], R.int(2, 3), x, z, 1.1, 0.5, 12, 6);
+      ground(['robin', 'tit'], R.int(2, 3), x, z, 1.1, 0.5, isBlocked(x, z, 14) ? 18 : 12, 6);      // higher where a house is near
     }
   }
   const place = new THREE.Matrix4(), tops = { fir: 6.27, cypress: 7.56 };

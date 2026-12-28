@@ -1,7 +1,7 @@
 // Builds the town: squares, lanes, houses, cathedral, harbour and street furniture.
 import { ShapeUtils, Vector2 } from 'three';
 import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util.js';
-import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild } from './layout.js';
+import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild, willMove } from './layout.js';
 import { addLamp, halos } from './lights.js';
 
 const R = makeRandom(20);
@@ -287,7 +287,8 @@ function roof(w, d, y, kind, wall) {
 }
 
 // Origin is the middle of the front wall at street level; the street is toward +z.
-function house(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot = 0.5 } = {}) {
+function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot = 0.5 } = {}) {
+  let lantern;
   const wall = rgb(R.pick(WALLS)).map((v, i) => lerp(v, CREAM[i], 0.2) * R.range(0.93, 1.04)), H = 2.95, top = floors * H + 0.25;
   const shutter = R.chance(0.86) ? R.pick(SHUTTERS) : null;
   const cols = Math.max(2, Math.floor((w - 0.5) / 2.05)), step = w / cols;
@@ -339,12 +340,30 @@ function house(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot = 0.5
       b.box(lx, 2.45, 0.16, 0.2, 0.32, 0.2, '#fff0cf', 2, true);
       b.box(lx, 2.77, 0.12, 0.28, 0.08, 0.3, IRON, 0, true);
       const s = Math.sin(turn), c = Math.cos(turn);
-      addLamp(x + lx * c + 0.5 * s, y, z - lx * s + 0.5 * c, { power: 0.5, reach: 5.5, tall: 4, halo: 0.55, lampHeight: 2.6 });
+      lantern = [x + lx * c + 0.5 * s, y, z - lx * s + 0.5 * c, { power: 0.5, reach: 5.5, tall: 4, halo: 0.55, lampHeight: 2.6 }];
     }
     roof(w, d, top, roofKind ?? R.pick(['gable', 'gable', 'gable', 'hip', 'hip', 'side', 'side', 'flat']), wall);
   });
-  const s = Math.sin(turn), c = Math.cos(turn);
-  addSolid(x - (s * d) / 2, z - (c * d) / 2, turn, w / 2, d / 2, 'house');
+  return lantern;
+}
+const moved = [];
+function house(x, y, z, turn, w, d, floors, options) {
+  const cx = x - (Math.sin(turn) * d) / 2, cz = z - (Math.cos(turn) * d) / 2, town = b, moves = willMove(cx, cz);
+  if (moves) b = new Builder();               // it only keeps the place for now; movedHouses() draws it
+  const lantern = drawHouse(x, y, z, turn, w, d, floors, options);
+  b = town;
+  addSolid(cx, cz, turn, w / 2, d / 2, 'house');
+  if (moves) moved.push([solids.at(-1), floors, options]);
+  else if (lantern) addLamp(...lantern);
+}
+// Houses that got a new place beside a path, see layBeachPath() in layout.js.
+function movedHouses() {
+  for (const [o, floors, options] of moved) {
+    const ground = (list) => list.map(([i, j]) => terrainHeight(...fromFrame(o, i * o.hw, j * o.hd))), [x, z] = fromFrame(o, 0, o.hd);
+    const y = Math.max(...ground([[-1, 1], [0, 1.2], [1, 1]])) + 0.1, low = Math.min(...ground([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]));
+    const lantern = drawHouse(x, y, z, o.turn, o.hw * 2, o.hd * 2, floors, { ...options, foot: y - low + 1 });
+    if (lantern) addLamp(...lantern);
+  }
 }
 
 // Build a house if the spot is free and not too steep. x, z is the middle of its front wall.
@@ -676,12 +695,13 @@ function farms() {
     house(fx, terrainHeight(fx, fz) + 0.2, fz, turn, R.range(7, 9.5), 7, 2, { roofKind: R.pick(['gable', 'hip']), foot: 5 });
   }
 }
-// Drawn on its own, after layWestSide() and layTrail() in layout.js.
+// Drawn on its own, after layWestSide(), layTrail() and layBeachPath() in layout.js.
 export function buildTrail() {
   b = new Builder();
   lanes(true);
   viewFloor(SUMMIT);
   lighthouse();
+  movedHouses();
   return b.geometry();
 }
 export function buildTown() {
