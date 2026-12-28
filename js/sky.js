@@ -251,8 +251,8 @@ function buildSea(now, sunDir, moonDir, fog) {
         float wide = 0.08 + 0.2 * smoothNoise(vec2(along * 0.21 + id * 7.1, id * 3.3));
         float front = smoothstep(0.0, 0.07, wave) * smoothstep(wide + 0.06, wide * 0.4, wave) * (0.7 + 0.4 * smoothstep(0.2, 0.6, fine + net * 0.3));
         float trail = smoothstep(0.03, wide, wave) * smoothstep(0.8, wide, wave) * bubbles;
-        float edge = 0.14 + 1.5 * smoothNoise(vec2(along * 0.16, t * 0.11)) * smoothNoise(vec2(along * 0.05 + 40.0, t * 0.07)) + 0.2 * fine;
-        float rim = smoothstep(edge, edge * 0.35, vDeep) * mix(0.85, bubbles, smoothstep(0.02, edge, vDeep) * 0.7);
+        float edge = 0.5 + 2.4 * smoothNoise(vec2(along * 0.24, t * 0.11)) * smoothNoise(vec2(along * 0.05 + 40.0, t * 0.07)) + 0.2 * fine;
+        float rim = smoothstep(edge, edge * 0.7, vDeep) * mix(0.95, bubbles, smoothstep(edge * 0.3, edge, vDeep) * 0.5);
         float left = smoothstep(0.42, 0.7, smoothNoise(p * 0.13 + vec2(t * 0.03, -t * 0.02))) * smoothstep(2.0, 0.4, vDeep) * bubbles * 0.9;     // patches that older waves left
         return max(max(rim, left), max(front, trail * 0.95) * here * smoothstep(2.6, 1.2, vDeep));
       }
