@@ -281,8 +281,12 @@ function roof(w, d, y, kind, wall) {
       b.box(x, y + 0.18 + rim, z, bw + 0.08, 0.08, bd + 0.08, TRIM, 0, true);
     }
     const from = R2.range(0.5, 0.9), step = R2.range(0.6, (w - 1.4) / 2);
+    let empty;
+    b.at(0, y + 0.2, m, 0, () => { empty = drawRooftop(b, R2, w / 2 - 0.2, d / 2 - 0.2, wall, usual); });
+    const town = b;
+    if (empty) b = new Builder();              // no pots here
     for (let i = 0; i < 3; i++) flowerPot(-w / 2 + from + i * step, y + 0.2, -0.6, 0.9);
-    b.at(0, y + 0.2, m, 0, () => drawRooftop(b, R2, w / 2 - 0.2, d / 2 - 0.2, wall, usual));
+    b = town;
     return 0;
   }
   const h = kind === 'side' ? w * 0.3 : d * 0.26;
@@ -675,7 +679,7 @@ function streetLife() {
   }
   for (const [x, z] of [[-83, -76], [-84, -100], [-53, -96], [-38, -66], [-52, -51], [-66, -59], [-12, -71], [2, -77], [60, -58], [72, -60], [18, -92], [28, -97]]) lampPost(x, squareAt(x, z).y, z, 0, { reach: 10 });
   // Benches follow the wall next to them and look out over it. The one by the well has the wall behind it.
-  for (const [x, z, turn] of [[-36.85, -61.4, 1.373], [-37.51, -58.06, 1.373], [-39.88, -53.64, 0.588], [-7, -80, -0.153], [59.17, -54.53, -0.427], [62.26, -53.13, -0.427], [24.94, -85.9, -0.266]]) bench(x, squareAt(x, z).y, z, turn);
+  for (const [x, z, turn] of [[-36.85, -61.4, 1.373], [-37.51, -58.06, 1.373], [-39.88, -53.64, 0.588], [-12.55, -79.42, 0.661], [59.17, -54.53, -0.427], [62.26, -53.13, -0.427], [24.94, -85.9, -0.266]]) bench(x, squareAt(x, z).y, z, turn);
   for (const [x, z] of [[6, -72], [-13, -76], [60.5, -64.5], [73, -63], [18, -96], [31, -92], [-87, -84], [-46, -89]]) streetPot(x, squareAt(x, z).y, z, 1.4);
 }
 

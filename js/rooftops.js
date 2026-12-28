@@ -1,6 +1,6 @@
 // What people keep on their flat roofs. The origin is the middle of the floor; hw and hd are half its width and depth.
 // The street is toward +z, where the flower pots stand, so the things here keep to the middle and the back.
-import { shade } from './util.js';
+import { Builder, shade } from './util.js';
 
 const WOOD = '#7b5637', PALE = '#f6ead2', IRON = '#2c2f33', LEAVES = ['#6b8f4a', '#7fa04c', '#5d8148'];
 const CLOTH = ['#ffffff', '#f3e3c3', '#c9544a', '#3b6ea5', '#e0a13f', '#7fa9a0'];
@@ -78,10 +78,20 @@ function garden(b, R, hw, hd) {
   for (let i = 0; i < 7; i++) { const a = i * 2.4; b.gem(tx + Math.sin(a) * 0.45, 1.75 + (i % 3) * 0.22, tz + Math.cos(a) * 0.45, 0.1, '#f4c53d'); }
 }
 
-const KINDS = [pergola, laundry, terrace, stairRoom, garden];
+// Bare beams over the whole floor.
+function arbour(b, hw, hd) {
+  for (const x of [-hw + 0.4, hw - 0.4]) for (const z of [-hd + 0.6, hd - 1.2]) b.box(x, 0, z, 0.12, 2.2, 0.12, WOOD);
+  for (let i = 0; i < 7; i++) b.box(0, 2.2, hd - 1.2 - (i * (hd * 2 - 1.8)) / 6, hw * 2 - 0.4, 0.1, 0.14, WOOD, 0, true);
+}
+
+const KINDS = [pergola, laundry, terrace, stairRoom, garden], INSTEAD = [arbour, 'empty', null, 'empty', arbour], seen = [0, 0, 0, 0, 0];
 let last = 0;
-// Never the same as on the flat roof before.
+// Never the same as on the flat roof before. Most gardens and parasols make way for bare beams or an empty floor;
+// they are still drawn aside, because that keeps the random numbers of the rest of the town. Returns true for an empty floor.
 export function drawRooftop(b, R, hw, hd, wall, tile) {
   last = (last + R.int(1, KINDS.length - 1)) % KINDS.length;
-  KINDS[last](b, R, hw, hd, wall, tile);
+  const draw = KINDS[last], instead = draw === garden || draw === terrace ? INSTEAD[(last + seen[last]++) % INSTEAD.length] : null;
+  draw(instead ? new Builder() : b, R, hw, hd, wall, tile);
+  if (instead === arbour) arbour(b, hw, hd);
+  return instead === 'empty';
 }

@@ -49,7 +49,7 @@ Then open http://localhost:8000. No internet connection is needed: Three.js and 
 | `js/town.js` | Houses, cathedral, harbour, lamps and cafes |
 | `js/nature.js` | Terrain, trees, rocks, boats and the gulls in the sky |
 | `js/walls.js` | Stone walls beside lanes and squares, joined at the corners and open at the doors |
-| `js/rooftops.js` | What people keep on flat roofs: vines, washing, deck chairs, stair rooms and small gardens |
+| `js/rooftops.js` | What people keep on flat roofs: beams, vines, washing and stair rooms, and a few with nothing |
 | `js/church.js` | Stonework of the cathedral: portals, coloured windows, buttresses and the ribs of the dome |
 | `js/birds.js` | Small birds in town and forest, and gulls by the sea, that fly up when you come close |
 | `js/sky.js` | Sky, sun, moon, clouds and sea |
