@@ -2,7 +2,7 @@
 // town.js builds the plain body. Every part here is drawn in the frame of the church, or of a wall that faces +z.
 import { shade } from './util.js';
 
-const TAU = Math.PI * 2, PALE = '#f8efdc', SAND = '#dcc9a4', ROSE = '#c98f7a', SOFT = '#b9c0b0', LEAD = '#6f9490', GOLD = '#f2c14e', OAK = '#6a4128';
+const TAU = Math.PI * 2, PALE = '#f8efdc', SAND = '#dcc9a4', ROSE = '#c98f7a', LEAD = '#6f9490', GOLD = '#f2c14e', OAK = '#6a4128';
 const PANES = ['#2f74a8', '#c64a3e', '#e3ac3c', '#3f9478'];
 const STAINED = 1.2;                           // this glow lights a window in its own colour
 
@@ -89,7 +89,7 @@ function cornice(b, x0, x1, y) {
 }
 // A pillar against the wall that gets thinner in two steps, with a point on top when tip is given.
 function buttress(b, x, h, wide, deep, tip) {
-  for (let i = 0, y = 0; y < h * 0.62; i++, y += 0.9) b.box(x, y, deep / 2, wide, Math.min(0.9, h * 0.62 - y), deep, i % 2 ? SOFT : PALE);
+  b.box(x, 0, deep / 2, wide, h * 0.62, deep, PALE);
   b.box(x, h * 0.62, deep * 0.52, wide + 0.12, 0.16, deep + 0.1, PALE, 0, true);
   b.box(x, h * 0.62 + 0.16, deep * 0.3, wide * 0.8, h * 0.38 - 0.16, deep * 0.6, PALE);
   if (tip) { b.column(x, h, deep * 0.3, wide * 0.62, 0, tip, 4, PALE, 0, Math.PI / 4); b.gem(x, h + tip, deep * 0.3, 0.13, GOLD); }
