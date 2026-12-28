@@ -22,7 +22,8 @@ const PATIENCE = 5000;   // milliseconds
 let useCopy = false;
 async function answer(request) {
   // "no-cache" asks the site whether the file has changed, so an update shows at once.
-  const online = () => fetch(request, { cache: 'no-cache' });
+  // It asks by address: with the request itself, the browser may still give the old page it remembers.
+  const online = () => fetch(request.url, { cache: 'no-cache' });
   if (request.mode === 'navigate') {
     const late = new Promise((_, stop) => setTimeout(stop, PATIENCE));
     try {
