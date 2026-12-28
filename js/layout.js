@@ -512,10 +512,10 @@ function faceHeight([ax, ay, az, bx, by, bz, cx, cy, cz], x, z) {
 }
 // Feet need more room than a point, so small gaps between rocks are stepped over.
 const FEET = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => [Math.sin(i * Math.PI / 3) * 0.4, Math.cos(i * Math.PI / 3) * 0.4])];
-function rockHeight(x, z) {
+function rockHeight(x, z, feet = FEET) {
   let top = -Infinity;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const r of rocks.get(cellKey(x + i * CELL, z + j * CELL)) ?? []) {
-    for (const [a, c] of FEET) {
+    for (const [a, c] of feet) {
       const dx = (x + a - r.x) / r.size, dz = (z + c - r.z) / r.size;
       if (Math.hypot(dx, dz) > 1.2) continue;
       for (const face of rockFaces) top = Math.max(top, r.y + r.size * faceHeight(face, dx * r.c - dz * r.s, dx * r.s + dz * r.c));
@@ -524,6 +524,13 @@ function rockHeight(x, z) {
   return top;
 }
 export const walkHeight = (x, z) => Math.max(floorHeight(x, z), rockHeight(x, z));
+// How far the paving of a lane lies above the plan, so that lanes never flicker where they meet.
+export const laneLift = (path) => (path.trail ? 0.07 : 0.02) + LANES.indexOf(path) * 0.004;
+// What is drawn at this very point, for the small feet of birds.
+export function pointHeight(x, z) {
+  const [lane] = squareAt(x, z) ? [] : nearLanes(x, z).filter((p) => p.d < p.path.half).sort((p, q) => LANES.indexOf(p.path) - LANES.indexOf(q.path));
+  return Math.max(floorHeight(x, z) + (lane ? laneLift(lane.path) : 0), rockHeight(x, z, [[0, 0]]));
+}
 
 // ---------- Solid things ----------
 export const solids = [];

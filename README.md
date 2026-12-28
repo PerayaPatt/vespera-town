@@ -47,7 +47,8 @@ Then open http://localhost:8000. No internet connection is needed: Three.js and 
 | `js/main.js` | Scene setup, walking, input and the main loop |
 | `js/layout.js` | Town plan: shore, hills, squares, streets, ground height and what blocks the way |
 | `js/town.js` | Houses, cathedral, harbour, lamps and cafes |
-| `js/nature.js` | Terrain, trees, rocks, boats and birds |
+| `js/nature.js` | Terrain, trees, rocks, boats and the gulls in the sky |
+| `js/birds.js` | Small birds in town and forest, and gulls by the sea, that fly up when you come close |
 | `js/sky.js` | Sky, sun, moon, clouds and sea |
 | `js/lights.js` | Night lighting |
 | `js/map.js` | Small map and full map |

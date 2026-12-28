@@ -5,6 +5,7 @@ import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, NORTH, fromFrame, wa
 import { uniforms, bakeLights, makeMaterial, makeHalos } from './lights.js';
 import { buildTown, buildTrail } from './town.js';
 import { buildTerrain, buildPlants, buildBoats, buildBirds } from './nature.js';
+import { buildFlocks } from './birds.js';
 import { buildSky } from './sky.js';
 import { buildMap } from './map.js';
 import { buildOrbit } from './orbit.js';
@@ -37,7 +38,8 @@ solid(buildTerrain());
 const trail = solid(buildTrail());
 scene.add(plants);
 const boats = buildBoats(material), birds = buildBirds();
-scene.add(boats.group, birds.mesh);
+const flocks = buildFlocks(material, plants, touch);
+scene.add(boats.group, birds.mesh, flocks.group);
 bakeLights();
 const halos = makeHalos();
 scene.add(halos);
@@ -256,6 +258,7 @@ function step(dt) {
   uniforms.uTime.value = state.time;
   boats.update(state.time);
   birds.update(state.time);
+  flocks.update(calm && !state.walking ? 0 : dt, state.walking ? { x: state.x, y: state.eye, z: state.z } : null, camera.position);
   sky.update(state.time, camera);
 }
 
@@ -271,7 +274,7 @@ let last = performance.now();
 function loop(now) {
   if (city.paused) return;
   requestAnimationFrame(loop);
-  const ms = now - last;
+  const ms = Math.max(0, now - last);      // the first frame may carry a time from before the start
   last = now;
   if (ms < 250) watchSpeed(ms);
   step(Math.min(ms / 1000, 0.05));
@@ -280,10 +283,10 @@ function loop(now) {
 
 // The map has no time of day: it is drawn without sun, shadows and sky. begin() brings them back.
 sky.plain(true);
-birds.mesh.visible = false;
+birds.mesh.visible = flocks.group.visible = false;
 const map = buildMap(renderer, scene, PLACES, goTo);
 sky.plain(false);
-birds.mesh.visible = true;
+birds.mesh.visible = flocks.group.visible = true;
 
 function begin() {
   resize();
@@ -296,6 +299,6 @@ function begin() {
   requestAnimationFrame(loop);
 }
 // Handy in the browser console: city.goTo('lookout'), city.setHour(20)
-export const city = { state, keys, setHour, goTo, startWalking, step, camera, renderer, scene, paused: false, draw: () => renderer.render(scene, camera) };
+export const city = { state, keys, setHour, goTo, startWalking, step, camera, renderer, scene, flocks, paused: false, draw: () => renderer.render(scene, camera) };
 window.city = city;
 begin();

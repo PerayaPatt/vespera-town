@@ -1,7 +1,7 @@
 // Builds the town: squares, lanes, houses, cathedral, harbour and street furniture.
 import { ShapeUtils, Vector2 } from 'three';
 import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util.js';
-import { SQUARES, LANES, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild } from './layout.js';
+import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild } from './layout.js';
 import { addLamp, halos } from './lights.js';
 
 const R = makeRandom(20);
@@ -60,7 +60,7 @@ function squares() {
 function lanes(trail = false) {
   LANES.forEach((path, n) => {
     if (path.trail !== trail) return;
-    const { samples, half, country } = path, lift = (trail ? 0.07 : 0.02) + n * 0.004;
+    const { samples, half, country } = path, lift = laneLift(path);
     const edge = (s, side, y) => [s.x - s.tz * half * side, y + lift, s.z + s.tx * half * side];
     for (let i = 1; i < samples.length; i++) {
       const p = samples[i - 1], q = samples[i];

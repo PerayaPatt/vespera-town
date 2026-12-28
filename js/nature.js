@@ -1,4 +1,4 @@
-// Land, trees, rocks, boats and birds.
+// Land, trees, rocks, boats and the gulls in the sky.
 import * as THREE from 'three';
 import { Builder, makeRandom, noise, rgb, shade, lerp, smoothstep, clamp } from './util.js';
 import { GRID, NORTH, LANES, SQUARES, PIER, VIEWPOINT, HILLTOP, LIGHTHOUSE, SUMMIT, TOWN, fromFrame, squareAt, terrainHeight, landDistance, pathDistance, isBlocked, isNewLand, addPost, addRocks, laneAt, nearLanes, polygonDepth, sandAt, BEACH_ENDS, KNOLLS, layBackSlope, layEastSide, layWestSide, layKnolls, layTrail } from './layout.js';
@@ -382,6 +382,7 @@ export function buildPlants(material, small) {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, c.setRGB(...t.tint));
     });
+    mesh.name = kind;
     mesh.castShadow = !['flower', 'tuft', 'shell'].includes(kind);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
