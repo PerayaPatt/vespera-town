@@ -155,20 +155,41 @@ function shapes() {
       const rim = Array.from({ length: 6 }, (_, i) => [Math.sin(i * 0.5 - 1.25), 0.1 + (i % 2) * 0.12, Math.cos(i * 0.5 - 1.25)]);
       for (let i = 0; i < 5; i++) b.tri([0, 0.3, -0.15], rim[i], rim[i + 1], i % 2 ? '#fff3e6' : '#f3cdb8');
     }),
-    driftwood: make((b) => {                  // a bent trunk 2.4 m long and a branch
-      const limb = (points) => {              // each point: x, y, z, thickness
-        const at = ([x, y, z, r], k) => [x, y + Math.cos(k * TAU / 6) * r, z + Math.sin(k * TAU / 6) * r];
-        for (let i = 1; i < points.length; i++) for (let k = 0; k < 6; k++) b.quad(at(points[i - 1], k), at(points[i - 1], k + 1), at(points[i], k + 1), at(points[i], k), k % 2 ? '#d3c5ad' : '#bfae94');
-        for (let k = 1; k < 5; k++) b.tri(at(points[0], 0), at(points[0], k + 1), at(points[0], k), '#e2d5bc');
-      };
-      limb([[-1.2, 0.14, -0.1, 0.17], [-0.4, 0.17, 0.05, 0.2], [0.45, 0.13, 0, 0.15], [1.2, 0.24, -0.22, 0.04]]);
-      limb([[-0.1, 0.2, 0.05, 0.09], [0.35, 0.36, 0.38, 0.07], [0.7, 0.42, 0.72, 0.02]]);
-    }),
   };
 }
 
+// Driftwood on the beach. Every piece grows its own bends and branches and follows the sand.
+export function buildDriftwood() {
+  const b = new Builder(), R = makeRandom(4);
+  // A bent limb from x, y, z that gets thinner. rise lifts its far end off the ground.
+  const limb = (x, y, z, turn, long, thick, rise) => {
+    const rings = [], points = [];
+    for (let i = 0; i < 6; i++) {
+      const s = Math.sin(turn), c = Math.cos(turn), r = thick * (1 - i * 0.16) * R.range(0.85, 1.1);
+      points.push({ x, y, z, r, turn });
+      rings.push(Array.from({ length: 6 }, (_, k) => { const a = (k * TAU) / 6; return [x - s * Math.cos(a) * r, y + Math.sin(a) * r, z + c * Math.cos(a) * r]; }));
+      x += (c * long) / 5; z += (s * long) / 5;
+      y = rise ? y + (rise * long) / 5 : terrainHeight(x, z) + thick * 0.5;
+      turn += R.range(-0.3, 0.3);
+    }
+    for (let i = 1; i < 6; i++) for (let k = 0; k < 6; k++) b.quad(rings[i - 1][k], rings[i][k], rings[i][(k + 1) % 6], rings[i - 1][(k + 1) % 6], k % 2 ? '#d3c5ad' : '#bfae94');
+    for (const [ring, order] of [[rings[0], [0, 1]], [rings[5], [1, 0]]]) for (let k = 1; k < 5; k++) b.tri(ring[0], ring[k + order[0]], ring[k + order[1]], '#e2d5bc');
+    return points;
+  };
+  // One long trunk with broken sticks around it, a crooked log near the pines, and two sticks left by the waves.
+  for (const [x, z, turn, long, thick, branches] of [[-304, -93, 0.5, 3.8, 0.24, 2], [-300.6, -90.2, 1.9, 1.2, 0.06, 1], [-306.4, -90.6, -0.4, 0.8, 0.045, 0], [-236, -62.5, 2.7, 2.1, 0.15, 3], [-268, -63.6, -0.2, 1.4, 0.07, 1], [-345, -86, 0.3, 0.9, 0.05, 1]]) {
+    const trunk = limb(x, terrainHeight(x, z) + thick * 0.5, z, turn, long, thick, 0);
+    for (let i = 0; i < branches; i++) {
+      const p = trunk[1 + i];
+      limb(p.x, p.y, p.z, p.turn + (i % 2 ? 1 : -1) * R.range(0.5, 1), long * R.range(0.3, 0.45), p.r * 0.55, R.range(0.25, 0.9));
+    }
+    if (thick > 0.1) for (const p of trunk) addPost(p.x, p.z, p.r);
+  }
+  return b.geometry();
+}
+
 export function buildPlants(material, small) {
-  const lists = { cypress: [], pine: [], olive: [], fir: [], bush: [], flower: [], vine: [], rock: [], tuft: [], shell: [], driftwood: [] };
+  const lists = { cypress: [], pine: [], olive: [], fir: [], bush: [], flower: [], vine: [], rock: [], tuft: [], shell: [] };
   const put = (kind, x, z, size, { y = terrainHeight(x, z) - 0.1, tall = 1, tint = 1, color } = {}) => {
     lists[kind].push({ x, y, z, size, tall, turn: R.range(0, TAU), tint: color ?? [tint, tint, tint] });
   };
@@ -322,7 +343,7 @@ export function buildPlants(material, small) {
       put('rock', rx, rz, s, { y: terrainHeight(rx, rz) - s * 0.1, tint: R.range(0.8, 1.1) });
     }
   }
-  // The beach: grass, flowers and low bushes where the sand ends, driftwood, shells and pebbles on the sand.
+  // The beach: grass, flowers and low bushes where the sand ends, shells and pebbles on the sand.
   R = makeRandom(10);
   const isEdge = (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
     const ex = x + Math.sin(k * TAU / 8) * 7, ez = z + Math.cos(k * TAU / 8) * 7;
@@ -344,11 +365,6 @@ export function buildPlants(material, small) {
     if (!sandAt(x, z) || y < 0.45 || y > 2.2) continue;
     if (y < 1.1) put('shell', x, z, R.range(0.07, 0.13), { y: y + 0.01, tint: R.range(0.85, 1.05) });
     else if (R.chance(0.09)) put('rock', x, z, R.range(0.08, 0.22), { y, tint: R.range(0.9, 1.25) });
-  }
-  for (const [x, z, turn, size] of [[-318, -89, 0.5, 1.3], [-262, -72, -0.35, 1.1], [-352, -83.5, 0.1, 1], [-233, -58, -0.8, 0.9]]) {
-    put('driftwood', x, z, size, { y: terrainHeight(x, z) - 0.04 });
-    lists.driftwood.at(-1).turn = turn;
-    for (const s of [-0.8, -0.3, 0.2, 0.7]) addPost(x + Math.cos(turn) * s * size, z - Math.sin(turn) * s * size, 0.12);
   }
   const toTown = Math.atan2(TOWN.x - SUMMIT.x, TOWN.z - SUMMIT.z);
   const gaps = LANES.filter((p) => p.trail).flatMap((p) => Array.from({ length: Math.floor(p.length / 18) }, (_, i) => laneAt(p, 18 * i + 12)));

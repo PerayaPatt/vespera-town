@@ -562,8 +562,17 @@ export function pointHeight(x, z) {
 // ---------- Solid things ----------
 export const solids = [];
 // Box collider with its own rotation; hw and hd are half sizes.
-export function addSolid(x, z, turn, hw, hd, kind = '') {
-  solids.push({ x, z, turn, s: Math.sin(turn), c: Math.cos(turn), hw, hd, reach: Math.hypot(hw, hd) + 0.5, kind });
+export function addSolid(x, z, turn, hw, hd, kind = '', heights = {}) {
+  solids.push({ x, z, turn, s: Math.sin(turn), c: Math.cos(turn), hw, hd, reach: Math.hypot(hw, hd) + 0.5, kind, ...heights });
+}
+// The highest house or stone wall at a point. key is 'top', or 'eave' for the height where the roof of a house starts.
+export function builtHeight(x, z, key = 'top') {
+  let y = -Infinity;
+  for (const o of solids) {
+    const dx = x - o.x, dz = z - o.z;
+    if (o[key] > y && Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd) y = o[key];
+  }
+  return y;
 }
 export function isBlocked(x, z, radius = 0.35) {
   for (const o of solids) {

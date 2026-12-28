@@ -103,11 +103,12 @@ function draw(b, { points, parts }) {
       const at = ([x, z], y) => [x, y, z], [r0, r1, l1, l0] = [side(i, half), side(i + 1, half), side(i + 1, -half), side(i, -half)];
       for (const [p, q] of [[r0, r1], [r1, l1], [l1, l0], [l0, r0]]) b.quad(at(p, y0), at(q, y0), at(q, y1), at(p, y1), color);
       b.quad(at(r0, y1), at(r1, y1), at(l1, y1), at(l0, y1), color);
+      b.quad(at(l0, y0), at(l1, y0), at(r1, y0), at(r0, y0), color);
     };
     block(HALF, base - 1.2, base + height, shade('#cdbb9b', tone));
     block(HALF + 0.06, base + height, base + height + 0.12, '#e4d7bb');
     const [p, q] = [points[i], points[i + 1]];
-    addSolid((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.atan2(p[1] - q[1], q[0] - p[0]), distance(p, q) / 2, HALF, 'wall');
+    addSolid((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.atan2(p[1] - q[1], q[0] - p[0]), distance(p, q) / 2, HALF, 'wall', { top: base + height + 0.12 });
   });
 }
 // The planned pieces keep the places of the walls until everything else stands. Then the real walls take over.

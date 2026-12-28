@@ -1,11 +1,11 @@
 // Builds the town: squares, lanes, houses, cathedral, harbour and street furniture.
 import { ShapeUtils, Vector2 } from 'three';
 import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util.js';
-import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, addSolid, addPost, isBlocked, canBuild, willMove } from './layout.js';
+import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, builtHeight, addSolid, addPost, isBlocked, canBuild, willMove } from './layout.js';
 import { addLamp, halos } from './lights.js';
 import { buildWalls } from './walls.js';
 
-const R = makeRandom(20);
+const R = makeRandom(20), R2 = makeRandom(12);      // things added later use the second one, so the rest of the town stays the same
 const TAU = Math.PI * 2;
 
 const WALLS = ['#eebb58', '#e58f4c', '#d2654a', '#f4dfb4', '#eeb196', '#f7ead0', '#dd9e6a', '#c55a45', '#f3cf82', '#e8a65c', '#f0c9a8', '#b9c2a0', '#e9d3b0'];
@@ -211,7 +211,14 @@ function stringLights(p, q, sag = 0.9, bulbs = 12) {
 }
 
 // ---------- Houses ----------
-const windowGlow = () => 0.04 + 0.94 * R.next();
+const windowGlow = (numbers = R) => 0.04 + 0.94 * numbers.next();
+const STOREY = 2.95;
+// How far a window has to move up to stay clear of what is right outside.
+// side is the middle of the wall it is in, u its place along that wall, y the height of its sill.
+const riseOf = (side, u, y, height = walkHeight) => {
+  const outside = [-0.5, 0, 0.5].flatMap((k) => [0.3, 0.8].map((out) => fromFrame(side, u + k, out)));
+  return Math.max(0, Math.max(...outside.map(([x, z]) => height(x, z))) + 0.45 - y);
+};
 
 function windowFront(x, y, w, h, shutter) {
   b.panel(x, y - 0.1, 0.02, w + 0.24, h + 0.2, TRIM);
@@ -295,15 +302,11 @@ function roof(w, d, y, kind, wall) {
 
 // Origin is the middle of the front wall at street level; the street is toward +z.
 function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot = 0.5 } = {}) {
-  let lantern, way;                           // the lantern and the place of the door
-  const wall = rgb(R.pick(WALLS)).map((v, i) => lerp(v, CREAM[i], 0.2) * R.range(0.93, 1.04)), H = 2.95, top = floors * H + 0.25;
+  let lantern, way, height;                   // the lantern, the place of the door and the height of the roof
+  const plain = [];                           // the walls with plain windows, see plainWindows()
+  const wall = rgb(R.pick(WALLS)).map((v, i) => lerp(v, CREAM[i], 0.2) * R.range(0.93, 1.04)), H = STOREY, top = floors * H + 0.25;
   const shutter = R.chance(0.86) ? R.pick(SHUTTERS) : null;
   const cols = Math.max(2, Math.floor((w - 0.5) / 2.05)), step = w / cols;
-  // How far a window moves up to stay clear of a street or stairs right outside. u is its place along that side.
-  const lift = (side, u, sill) => {
-    const ground = [-0.5, 0, 0.5].flatMap((k) => [0.3, 0.8].map((out) => walkHeight(...fromFrame({ x, z, turn }, ...fromFrame(side, u + k, out)))));
-    return Math.max(0, Math.max(...ground) - y + 0.45 - sill);
-  };
   b.at(x, y, z, turn, () => {
     b.box(0, -foot, -d / 2, w, top + foot, d, wall);
     const cellar = foot > 3.6;                // painted storey below street level, on steep ground
@@ -313,11 +316,14 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
 
     const door = R.int(0, cols - 1), aside = -w / 2 + (door + 0.5) * step;
     way = { x: x + aside * Math.cos(turn), y, z: z - aside * Math.sin(turn), turn };
+    const middle = (i) => -w / 2 + (i + 0.5) * step;
+    // On a sloping street the whole ground floor row moves up a little.
+    const up = Math.min(0.65, Math.max(...Array.from({ length: cols }, (_, i) => (i === door ? 0 : riseOf({ x, z, turn }, middle(i), y + 1.05)))));
     for (let i = 0; i < cols; i++) {
-      const cx = -w / 2 + (i + 0.5) * step;
+      const cx = middle(i);
       if (i === door) archway(cx, 1.15, 1.95, R.pick(['#5a3b28', '#3e5a4e', '#7a3b2c', '#33505c']));
       else if (shop) shopFront(cx, Math.min(1.6, step - 0.5));
-      else windowFront(cx, 1.05 + Math.min(1.1, lift({ x: 0, z: 0, turn: 0 }, cx, 1.05)), 0.8, 1.2, null);
+      else windowFront(cx, 1.05 + up, 0.8, 1.2, null);
       for (let f = 1; f < floors; f++) {
         windowFront(cx, f * H + 0.85, 0.85, 1.4, shutter);
         if (R.chance(0.09)) {                 // balcony
@@ -339,16 +345,11 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
         b.quad([l, y1 - 0.28, out], [r, y1 - 0.28, out], [r, y1, out], [l, y1, out], k);
       }
     }
-    // Plain windows on the other three sides.
-    const sides = [[0, -d, Math.PI, w], [w / 2, -d / 2, Math.PI / 2, d], [-w / 2, -d / 2, -Math.PI / 2, d]];
-    for (const [sx, sz, a, len] of sides) {
-      b.at(sx, 0, sz, a, () => {
-        const n = Math.max(1, Math.floor(len / 3.2));
-        for (let f = foot > 3.6 ? -1 : 1; f < floors; f++) for (let i = 0; f && i < n; i++) {
-          const u = -len / 2 + (i + 0.5) * (len / n), sill = f * H + 0.9, up = lift({ x: sx, z: sz, turn: a }, u, sill), glow = windowGlow();
-          if (up < (f < floors - 1 ? 1.2 : 0.55)) windowPlain(u, sill + up, 0.75, 1.25, glow);      // no room: no window
-        }
-      });
+    for (const [sx, sz, a, len] of [[0, -d, Math.PI, w], [w / 2, -d / 2, Math.PI / 2, d], [-w / 2, -d / 2, -Math.PI / 2, d]]) {
+      const [wx, wz] = fromFrame({ x, z, turn }, sx, sz), n = Math.max(1, Math.floor(len / 3.2));
+      for (let f = cellar ? -1 : 0; f < floors; f++) {
+        plain.push({ side: { x: wx, z: wz, turn: turn + a }, sill: y + f * H + 0.9, gap: len / n, glows: Array.from({ length: n }, () => windowGlow(f ? R : R2)) });
+      }
     }
     // Lantern beside the door.
     if (R.chance(0.42)) {
@@ -358,21 +359,33 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
       const s = Math.sin(turn), c = Math.cos(turn);
       lantern = [x + lx * c + 0.5 * s, y, z - lx * s + 0.5 * c, { power: 0.5, reach: 5.5, tall: 4, halo: 0.55, lampHeight: 2.6 }];
     }
-    roof(w, d, top, roofKind ?? R.pick(['gable', 'gable', 'gable', 'hip', 'hip', 'side', 'side', 'flat']), wall);
+    height = roof(w, d, top, roofKind ?? R.pick(['gable', 'gable', 'gable', 'hip', 'hip', 'side', 'side', 'flat']), wall);
   });
-  return { lantern, way };
+  return { lantern, way, plain, heights: { eave: y + top, top: y + top + height } };
 }
-const settle = ({ lantern, way }) => {
+const plainRows = [];
+const settle = ({ lantern, way, plain }) => {
   doors.push(way);
+  plainRows.push(...plain);
   if (lantern) addLamp(...lantern);
 };
+// Plain windows on the sides and the back of the houses. They are drawn last, when everything next to them stands.
+// A row stays level: it moves up as a whole, and a window without room is left out.
+function plainWindows() {
+  const height = (x, z) => Math.max(walkHeight(x, z), builtHeight(x, z));
+  for (const { side, sill, gap, glows } of plainRows.splice(0)) {
+    const row = glows.map((glow, i) => ({ glow, u: (i + 0.5 - glows.length / 2) * gap })).map((o) => ({ ...o, up: riseOf(side, o.u, sill, height) })).filter((o) => o.up < 0.5);
+    const up = Math.max(0, ...row.map((o) => o.up));
+    b.at(side.x, sill + up, side.z, side.turn, () => row.forEach(({ u, glow }) => windowPlain(u, 0, 0.75, 1.25, glow)));
+  }
+}
 const moved = [];
 function house(x, y, z, turn, w, d, floors, options) {
   const cx = x - (Math.sin(turn) * d) / 2, cz = z - (Math.cos(turn) * d) / 2, town = b, moves = willMove(cx, cz);
   if (moves) b = new Builder();               // it only keeps the place for now; movedHouses() draws it
   const drawn = drawHouse(x, y, z, turn, w, d, floors, options);
   b = town;
-  addSolid(cx, cz, turn, w / 2, d / 2, 'house');
+  addSolid(cx, cz, turn, w / 2, d / 2, 'house', drawn.heights);
   if (moves) moved.push([solids.at(-1), floors, options]);
   else settle(drawn);
 }
@@ -381,7 +394,9 @@ function movedHouses() {
   for (const [o, floors, options] of moved) {
     const ground = (list) => list.map(([i, j]) => terrainHeight(...fromFrame(o, i * o.hw, j * o.hd))), [x, z] = fromFrame(o, 0, o.hd);
     const y = Math.max(...ground([[-1, 1], [0, 1.2], [1, 1]])) + 0.1, low = Math.min(...ground([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]));
-    settle(drawHouse(x, y, z, o.turn, o.hw * 2, o.hd * 2, floors, { ...options, foot: y - low + 1 }));
+    const drawn = drawHouse(x, y, z, o.turn, o.hw * 2, o.hd * 2, floors, { ...options, foot: y - low + 1 });
+    Object.assign(o, drawn.heights);
+    settle(drawn);
   }
 }
 
@@ -660,12 +675,19 @@ function streetLife() {
       if (!squareAt(x, z) && isBlocked(x, z, 0.9)) streetPot(x, p.y, z, R.range(0.6, 0.9));
     }
     for (let s = 5; s < path.length; s += R.range(8, 14)) {
-      const p = laneAt(path, s), o = path.half + 0.5, ends = [-1, 1].map((k) => [p.x - p.tz * k * o, p.y + R.range(4.4, 5.2), p.z + p.tx * k * o]);
-      if (path.half > 1.4 && ends.every(([x, , z]) => isBlocked(x, z, 0.5))) stringLights(...ends, 0.5, 8);
+      const p = laneAt(path, s), ends = [-1, 1].map((k) => {         // both ends hang on the wall of a house
+        const y = p.y + R.range(4.4, 5.2);
+        for (let o = path.half; o < path.half + 3.5; o += 0.1) {
+          const x = p.x - p.tz * k * o, z = p.z + p.tx * k * o;
+          if (builtHeight(x, z, 'eave') > y + 0.3) return [x, y, z];
+        }
+      });
+      if (path.half > 1.4 && ends.every(Boolean)) stringLights(...ends, 0.5, 8);
     }
   }
   for (const [x, z] of [[-83, -76], [-84, -100], [-53, -96], [-38, -66], [-52, -51], [-66, -59], [-12, -71], [2, -77], [60, -58], [72, -60], [18, -92], [28, -97]]) lampPost(x, squareAt(x, z).y, z, 0, { reach: 10 });
-  for (const [x, z, turn] of [[-47, -50, 2.6], [-40, -58, 1.2], [-37, -62, 1.2], [-7, -80, 0], [63, -53, 0.4], [69, -53.5, 0.6], [24, -87, 0.3]]) bench(x, squareAt(x, z).y, z, turn);
+  // Benches follow the wall next to them and look out over it. The one by the well has the wall behind it.
+  for (const [x, z, turn] of [[-36.85, -61.4, 1.373], [-37.51, -58.06, 1.373], [-39.88, -53.64, 0.588], [-7, -80, -0.153], [59.17, -54.53, -0.427], [62.26, -53.13, -0.427], [24.94, -85.9, -0.266]]) bench(x, squareAt(x, z).y, z, turn);
   for (const [x, z] of [[6, -72], [-13, -76], [60.5, -64.5], [73, -63], [18, -96], [31, -92], [-87, -84], [-46, -89]]) streetPot(x, squareAt(x, z).y, z, 1.4);
 }
 
@@ -722,6 +744,7 @@ export function buildTrail() {
   lighthouse();
   movedHouses();
   buildWalls(b, wallRuns, doors);
+  plainWindows();
   return b.geometry();
 }
 export function buildTown() {

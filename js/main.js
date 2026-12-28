@@ -4,7 +4,7 @@ import { clamp, lerp } from './util.js';
 import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, NORTH, fromFrame, walkHeight, isBlocked, hitsPost } from './layout.js';
 import { uniforms, bakeLights, makeMaterial, makeHalos } from './lights.js';
 import { buildTown, buildTrail } from './town.js';
-import { buildTerrain, buildPlants, buildBoats, buildBirds } from './nature.js';
+import { buildTerrain, buildPlants, buildDriftwood, buildBoats, buildBirds } from './nature.js';
 import { buildFlocks } from './birds.js';
 import { buildSky } from './sky.js';
 import { buildMap } from './map.js';
@@ -36,6 +36,7 @@ const town = solid(buildTown());
 const plants = buildPlants(material, touch);      // also lays the mountain trail, so the ground is drawn after it
 solid(buildTerrain());
 const trail = solid(buildTrail());
+solid(buildDriftwood());
 scene.add(plants);
 const boats = buildBoats(material), birds = buildBirds();
 const flocks = buildFlocks(material, plants, touch);
