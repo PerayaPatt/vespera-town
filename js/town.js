@@ -5,7 +5,7 @@ import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLE
 import { addLamp, halos } from './lights.js';
 import { buildWalls } from './walls.js';
 import { drawRooftop } from './rooftops.js';
-import { decorateChurch, decorateDome, decorateTower, BUTTRESSES, PALE } from './church.js';
+import { decorateChurch, decorateDome, decorateTower, BUTTRESSES } from './church.js';
 
 const R = makeRandom(20), R2 = makeRandom(12);      // things added later use the second one, so the rest of the town stays the same
 const TAU = Math.PI * 2;
@@ -488,7 +488,7 @@ function looseHouses() {
 
 // ---------- Landmarks ----------
 function cathedral() {
-  const { y } = SQUARES[1], wall = '#eff0ee', brick = 3, slate = '#646462', lead = '#7fa3a0';
+  const { y } = SQUARES[1], wall = '#f6ead6', brick = 3, slate = '#8d9091', lead = '#7fa3a0';
   b.at(CATHEDRAL.x, y, CATHEDRAL.z, CATHEDRAL.turn, () => {
     // Steps, side aisles and nave in front, then the crossing: a square tower with three equal arms that carries the dome.
     b.box(0, 0, 1, 23, 0.3, 36, '#e2d5b8');
@@ -497,7 +497,7 @@ function cathedral() {
     b.box(0, 0.3, -7, 13.2, 13.5, 13.2, wall, brick);
     b.box(0, 0.3, -7, 25, 9.9, 11, wall, brick);
     b.box(0, 0.3, -12, 11, 9.9, 6.6, wall, brick);
-    b.box(0, 13.8, -7, 13.7, 0.25, 13.7, PALE, 0, true);
+    b.box(0, 13.8, -7, 13.7, 0.25, 13.7, TRIM, 0, true);
     let used = 0;
     const slope = (x0, y0, x1, y1, z0, z1) => {
       const strips = Math.round((z1 - z0) / 1.26);
@@ -520,8 +520,8 @@ function cathedral() {
       b.panel(0, 0, 0, 20.4, 7.6, wall, brick);
       b.panel(0, 7.6, 0.02, 11.4, 5.7, wall, brick);
       b.tri([-6.3, 13.5, 0.03], [6.3, 13.5, 0.03], [0, 18, 0.03], wall, brick);
-      b.box(0, 7.4, 0.1, 21, 0.4, 0.5, PALE, 0, true);
-      b.box(0, 13.2, 0.1, 12.6, 0.4, 0.5, PALE, 0, true);
+      b.box(0, 7.4, 0.1, 21, 0.4, 0.5, TRIM, 0, true);
+      b.box(0, 13.2, 0.1, 12.6, 0.4, 0.5, TRIM, 0, true);
       for (const px of [-10.2, -5.6, 5.6, 10.2]) {
         const h = Math.abs(px) > 8 ? 8.6 : 14.6;
         b.box(px, 0, 0.1, 1, h, 0.9, wall, brick);
@@ -531,7 +531,7 @@ function cathedral() {
     // Dome on an eight-sided drum.
     b.at(0, 1.2, 0, 0, () => {
       b.column(0, 12, -7, 6.6, 6.6, 6.2, 8, wall, brick, Math.PI / 8);
-      b.column(0, 18, -7, 6.6, 7, 0.7, 8, PALE, 0, Math.PI / 8);
+      b.column(0, 18, -7, 6.6, 7, 0.7, 8, TRIM, 0, Math.PI / 8);
       const rows = 7, segs = 16, pt = (i, j) => {
         const t = (j / rows) * (Math.PI / 2) * 0.94, a = (i / segs) * TAU;
         return [Math.sin(a) * 6.5 * Math.cos(t), 18.7 + 7.6 * Math.sin(t), -7 + Math.cos(a) * 6.5 * Math.cos(t)];
@@ -547,7 +547,7 @@ function cathedral() {
   const [tx, tz] = fromFrame(CATHEDRAL, 15.6, 9);
   b.at(tx, y, tz, CATHEDRAL.turn, () => {
     b.box(0, 0, 0, 5.4, 31.5, 5.4, wall, brick);
-    b.box(0, 31.5, 0, 6.3, 0.6, 6.3, PALE, 0, true);
+    b.box(0, 31.5, 0, 6.3, 0.6, 6.3, TRIM, 0, true);
     b.column(0, 32.1, 0, 3.9, 0, 5.4, 4, slate, 0, Math.PI / 4);
     for (const s of [-1, 1]) for (const t of [-1, 1]) b.column(s * 2.7, 32.1, t * 2.7, 0.5, 0, 1.9, 4, wall, 0, Math.PI / 4);
     decorateTower(b);

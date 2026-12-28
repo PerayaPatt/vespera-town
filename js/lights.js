@@ -97,7 +97,7 @@ export function makeMaterial(options = {}) {
           at.x += 0.5 * mod(floor(at.y), 2.0);
           float tone = fract(sin(dot(floor(at), vec2(12.9898, 78.233))) * 43758.5453);
           vec2 joint = smoothstep(0.5 - vec2(${BRICK_JOINT}) - wide, 0.5 - vec2(${BRICK_JOINT}) + wide * 0.5, abs(fract(at) - 0.5));
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.9, 0.9, 0.89), mix(0.5, tone, near));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.98, 0.89, 0.8), mix(0.5, tone, near));
           diffuseColor.rgb *= 1.0 - 0.14 * max(joint.x, joint.y) * near;
         }
         if (uNight > 0.0) {

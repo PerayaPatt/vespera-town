@@ -2,8 +2,7 @@
 // town.js builds the plain body. Every part here is drawn in the frame of the church, or of a wall that faces +z.
 import { shade } from './util.js';
 
-export const PALE = '#fafaf7';                  // window frames, cornices and edges
-const TAU = Math.PI * 2, GREY = '#c9cac7', ROSE = '#c98f7a', LEAD = '#6f9490', GOLD = '#f2c14e', OAK = '#6a4128';
+const TAU = Math.PI * 2, PALE = '#f8efdc', SAND = '#dcc9a4', ROSE = '#c98f7a', LEAD = '#6f9490', GOLD = '#f2c14e', OAK = '#6a4128';
 const PANES = ['#2f74a8', '#c64a3e', '#e3ac3c', '#3f9478'];
 const STAINED = 1.2;                           // this glow lights a window in its own colour
 
@@ -86,7 +85,7 @@ function arcade(b, x0, x1, y, n) {
 function cornice(b, x0, x1, y) {
   b.box((x0 + x1) / 2, y, 0.14, x1 - x0, 0.26, 0.42, PALE, 0, true);
   const n = Math.round((x1 - x0) / 0.85);
-  for (let i = 0; i < n; i++) b.box(x0 + ((i + 0.5) * (x1 - x0)) / n, y - 0.28, 0.1, 0.3, 0.28, 0.24, GREY, 0, true);
+  for (let i = 0; i < n; i++) b.box(x0 + ((i + 0.5) * (x1 - x0)) / n, y - 0.28, 0.1, 0.3, 0.28, 0.24, SAND, 0, true);
 }
 // A pillar against the wall that gets thinner in two steps, with a point on top when tip is given.
 function buttress(b, x, h, wide, deep, tip) {
@@ -94,7 +93,7 @@ function buttress(b, x, h, wide, deep, tip) {
   b.box(x, h * 0.62, deep * 0.52, wide + 0.12, 0.16, deep + 0.1, PALE, 0, true);
   b.box(x, h * 0.62 + 0.16, deep * 0.3, wide * 0.8, h * 0.38 - 0.16, deep * 0.6, PALE);
   if (tip) { b.column(x, h, deep * 0.3, wide * 0.62, 0, tip, 4, PALE, 0, Math.PI / 4); b.gem(x, h + tip, deep * 0.3, 0.13, GOLD); }
-  else b.box(x, h, deep * 0.32, wide, 0.16, deep * 0.72, GREY, 0, true);
+  else b.box(x, h, deep * 0.32, wide, 0.16, deep * 0.72, SAND, 0, true);
 }
 
 // A small round window with eight coloured panes.
@@ -120,7 +119,7 @@ function roseWindow(b, y) {
   ring(b, 0, y, 0, 2.3, 0.22, 0.24, ROSE, 24);
 }
 function front(b) {
-  portal(b, 0, 2.6, 3.4, [[0.22, GREY], [0.22, ROSE], [0.26, PALE]]);
+  portal(b, 0, 2.6, 3.4, [[0.22, SAND], [0.22, ROSE], [0.26, PALE]]);
   for (const x of [-7.8, 7.8]) portal(b, x, 1.7, 2.6, [[0.17, ROSE], [0.2, PALE]]);
   for (const s of [-1, 1]) {
     arcade(b, s < 0 ? -9.6 : 6.2, s < 0 ? -6.2 : 9.6, 5.85, 4);
@@ -129,7 +128,7 @@ function front(b) {
   }
   roseWindow(b, 10.45);
   // The big gable with a round window.
-  b.tri([6.3, 13.5, -0.05], [-6.3, 13.5, -0.05], [0, 18, -0.05], GREY);       // its back, seen from the mountain
+  b.tri([6.3, 13.5, -0.05], [-6.3, 13.5, -0.05], [0, 18, -0.05], SAND);       // its back, seen from the mountain
   gable(b, 6.2, 13.6, 18.1, -0.1, 0.4, 0.6, PALE);
   oculus(b, 15.3, 0.06, 0.75);
   for (const s of [-1, 1]) for (const t of [0.28, 0.52, 0.76]) b.gem(s * 6.2 * (1 - t), 13.95 + 4.5 * t, 0.2, 0.2, PALE);
@@ -142,7 +141,7 @@ export function decorateDome(b, z) {
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU, corner = a + TAU / 16;
     b.at(...spot(a, 6.12, 0), a, () => { if (k) stainedWindow(b, 0, 14.15, 0, 1.3, 1.95); cornice(b, -2.5, 2.5, 17.7); });     // the roof of the nave covers the front one
-    b.column(...spot(corner, 6.6, 12), 0.34, 0.3, 6.2, 6, GREY);
+    b.column(...spot(corner, 6.6, 12), 0.34, 0.3, 6.2, 6, SAND);
     // A stone rib that follows the curve of the dome up to the lantern.
     for (let j = 0; j < 7; j++) {
       const at = (i, side) => { const t = (i / 7) * (Math.PI / 2) * 0.94, r = 6.62 * Math.cos(t), w = (0.26 - i * 0.018) * side; return [Math.sin(corner) * r + Math.cos(corner) * w, 18.72 + 7.72 * Math.sin(t), z + Math.cos(corner) * r - Math.sin(corner) * w]; };
@@ -151,7 +150,7 @@ export function decorateDome(b, z) {
     b.at(...spot(a, 0.97, 0), a, () => { fill(b, arch(0, 26.4, 0.42, 1.1), 0.02, PANES[2], STAINED); });
     b.column(...spot(a, 1.35, 25.9), 0.09, 0.09, 0.75, 4, PALE);
   }
-  b.column(0, 25.75, z, 1.55, 1.55, 0.2, 8, GREY);
+  b.column(0, 25.75, z, 1.55, 1.55, 0.2, 8, SAND);
   b.column(0, 28.1, z, 1.1, 1.4, 0.22, 8, PALE);
   b.gem(0, 30.4, z, 0.4, GOLD);
   cross(b, 0, 30.6, z, 1.5);
