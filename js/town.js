@@ -4,12 +4,15 @@ import { Builder, makeRandom, rgb, shade, lerp, clamp, smoothstep } from './util
 import { SQUARES, LANES, laneLift, CATHEDRAL, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, TOWN, fromFrame, insidePolygon, squareAt, laneAt, nearLanes, terrainHeight, walkHeight, landDistance, solids, builtHeight, addSolid, addPost, isBlocked, canBuild, willMove } from './layout.js';
 import { addLamp, halos } from './lights.js';
 import { buildWalls } from './walls.js';
+import { drawRooftop } from './rooftops.js';
+import { decorateChurch, decorateTower, BUTTRESSES } from './church.js';
 
 const R = makeRandom(20), R2 = makeRandom(12);      // things added later use the second one, so the rest of the town stays the same
 const TAU = Math.PI * 2;
 
 const WALLS = ['#eebb58', '#e58f4c', '#d2654a', '#f4dfb4', '#eeb196', '#f7ead0', '#dd9e6a', '#c55a45', '#f3cf82', '#e8a65c', '#f0c9a8', '#b9c2a0', '#e9d3b0'];
-const ROOFS = ['#b9572f', '#c4653a', '#ad4f30', '#cc7445', '#b86440'];
+const ROOFS = ['#b9572f', '#c4653a', '#ad4f30', '#cc7445', '#b86440'], OTHER_ROOFS = ['#8c3f30', '#d39b5e', '#8d6b52', '#7b8382'];
+const ROOF_FLOORS = ['#f6ead2', '#d3a27e', '#d8cbb0', '#c98f6c', '#e6cf9f'];
 const SHUTTERS = ['#3f6b52', '#2f5a63', '#6b4a35', '#587a4a', '#7c8f8a', '#8a3f32'];
 const FLOWERS = ['#e2445c', '#f27ba5', '#ffd35c', '#ffffff', '#c65bd0'];
 const STONE = '#cdbb9b', PAVING = '#d3c19d', TRIM = '#f6ead2', IRON = '#2c2f33', WOOD = '#7b5637', GLASS = '#33495a';
@@ -267,15 +270,19 @@ function tiles(a, c, e, d, color, strips) {
   }
 }
 function roof(w, d, y, kind, wall) {
-  const color = R.pick(ROOFS), o = 0.38, l = -w / 2 - o, r = w / 2 + o, f = o, n = -d - o, m = -d / 2;
+  const usual = R.pick(ROOFS), color = R2.chance(0.2) ? R2.pick(OTHER_ROOFS) : usual, o = 0.38, l = -w / 2 - o, r = w / 2 + o, f = o, n = -d - o, m = -d / 2;
   const strips = Math.round(w / 0.62);
   if (kind === 'flat') {
     b.box(0, y, m, w + 0.2, 0.18, d + 0.2, TRIM, 0, true);
-    for (const [x, z, bw, bd] of [[0, -0.1, w, 0.2], [0, -d + 0.1, w, 0.2], [-w / 2 + 0.1, m, 0.2, d], [w / 2 - 0.1, m, 0.2, d]]) b.box(x, y + 0.18, z, bw, 0.7, bd, wall);
-    // Roof garden with a small pergola.
-    for (let i = 0; i < 3; i++) flowerPot(-w / 2 + 0.7 + i * (w - 1.4) / 2, y + 0.18, -0.7, 0.9);
-    for (const x of [-w / 2 + 0.6, w / 2 - 0.6]) for (const z of [-1.4, -d + 0.8]) b.box(x, y + 0.18, z, 0.12, 2.2, 0.12, WOOD);
-    for (let i = 0; i < 7; i++) b.box(0, y + 2.38, -1.4 - i * (d - 2.2) / 6, w - 0.8, 0.1, 0.14, WOOD, 0, true);
+    b.box(0, y + 0.18, m, w - 0.3, 0.02, d - 0.3, R2.pick(ROOF_FLOORS));
+    const rim = R2.pick([0.5, 0.7, 0.7, 0.95]);
+    for (const [x, z, bw, bd] of [[0, -0.1, w, 0.2], [0, -d + 0.1, w, 0.2], [-w / 2 + 0.1, m, 0.2, d], [w / 2 - 0.1, m, 0.2, d]]) {
+      b.box(x, y + 0.18, z, bw, rim, bd, wall);
+      b.box(x, y + 0.18 + rim, z, bw + 0.08, 0.08, bd + 0.08, TRIM, 0, true);
+    }
+    const from = R2.range(0.5, 0.9), step = R2.range(0.6, (w - 1.4) / 2);
+    for (let i = 0; i < 3; i++) flowerPot(-w / 2 + from + i * step, y + 0.2, -0.6, 0.9);
+    b.at(0, y + 0.2, m, 0, () => drawRooftop(b, R2, w / 2 - 0.2, d / 2 - 0.2, wall, usual));
     return 0;
   }
   const h = kind === 'side' ? w * 0.3 : d * 0.26;
@@ -495,10 +502,9 @@ function cathedral() {
       tiles([s < 0 ? -5 : 12.9, 10.1, -12.8], [s < 0 ? -12.9 : 5, 10.1, -12.8], [s < 0 ? -12.9 : 5, 13, -7], [s < 0 ? -5 : 12.9, 13, -7], '#a8593a', 12);
       b.at(s * 12.5, 0, -7, s * Math.PI / 2, () => {
         b.tri([-5.6, 10.1, 0.02], [5.6, 10.1, 0.02], [0, 13, 0.02], light);
-        b.at(0, 2.5, 0, 0, () => archway(0, 2.2, 4, GLASS, 0.02));
       });
     }
-    // Facade with three doors and a rose window.
+    // Facade in bands of coloured stone.
     b.at(0, 0.3, 15.35, 0, () => {
       const banded = (y0, w, h, zz) => { for (let i = 0; i < Math.round(h / 0.95); i++) { b.panel(0, y0 + i * 0.95, zz, w, 0.7, light); b.panel(0, y0 + i * 0.95 + 0.7, zz, w, 0.25, i % 2 ? '#c98f7a' : '#9fb0a4'); } };
       banded(0, 20.4, 7.6, 0);
@@ -511,29 +517,10 @@ function cathedral() {
         stripedBox(px, 0, 0.1, 1, h, 0.9, light, dark, 0.9);
         b.column(px, h, 0.1, 0.75, 0, 2.6, 4, light, 0, Math.PI / 4);
       }
-      b.at(0, 0, 0.04, 0, () => archway(0, 2.8, 3.6, '#5a3b28'));
-      for (const px of [-7.8, 7.8]) b.at(px, 0, 0.04, 0, () => archway(0, 1.9, 2.8, '#5a3b28'));
-      const disc = (r, zz, color, glow) => {
-        for (let i = 0; i < 16; i++) {
-          const a0 = (i / 16) * TAU, a1 = ((i + 1) / 16) * TAU;
-          b.tri([0, 10.3, zz], [Math.cos(a0) * r, 10.3 + Math.sin(a0) * r, zz], [Math.cos(a1) * r, 10.3 + Math.sin(a1) * r, zz], color, glow);
-        }
-      };
-      disc(2.3, 0.05, STONE, 0); disc(1.95, 0.08, '#4b6c8c', 0.01);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI, s = 0.06, c = Math.cos(a), k = Math.sin(a);
-        b.quad([-c * 1.95 + k * s, 10.3 - k * 1.95 - c * s, 0.1], [c * 1.95 + k * s, 10.3 + k * 1.95 - c * s, 0.1], [c * 1.95 - k * s, 10.3 + k * 1.95 + c * s, 0.1], [-c * 1.95 - k * s, 10.3 - k * 1.95 + c * s, 0.1], TRIM);
-      }
     });
-    // Aisle windows.
-    for (const s of [-1, 1]) for (const z of [3, 7.5, 12]) b.at(s * 10, 2, z, s * Math.PI / 2, () => archway(0, 1.3, 2.6, GLASS, 0.02));
     // Dome on an eight-sided drum.
     b.column(0, 12, -7, 6.6, 6.6, 6.2, 8, light, 0, Math.PI / 8);
-    b.column(0, 18.2, -7, 7, 7, 0.5, 8, TRIM, 0, Math.PI / 8);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU;
-      b.at(Math.sin(a) * 6.14, 14, -7 + Math.cos(a) * 6.14, a, () => archway(0, 1.3, 2.1, GLASS, 0.02));
-    }
+    b.column(0, 18, -7, 6.6, 7, 0.7, 8, TRIM, 0, Math.PI / 8);
     const rows = 7, segs = 16, pt = (i, j) => {
       const t = (j / rows) * (Math.PI / 2) * 0.94, a = (i / segs) * TAU;
       return [Math.sin(a) * 6.5 * Math.cos(t), 18.7 + 7.6 * Math.sin(t), -7 + Math.cos(a) * 6.5 * Math.cos(t)];
@@ -541,7 +528,7 @@ function cathedral() {
     for (let j = 0; j < rows; j++) for (let i = 0; i < segs; i++) b.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), shade(lead, i % 2 ? 0.88 : 1.04));
     b.column(0, 26, -7, 1.05, 1.05, 2.2, 8, light);
     b.column(0, 28.2, -7, 1.35, 0, 2, 8, lead);
-    b.gem(0, 30.5, -7, 0.32, '#f2c14e');
+    decorateChurch(b);
   });
   // Striped bell tower beside the church.
   const [tx, tz] = fromFrame(CATHEDRAL, 15.6, 9), [nx, nz] = fromFrame(CATHEDRAL, 0, -7);
@@ -550,7 +537,7 @@ function cathedral() {
     b.box(0, 31.5, 0, 6.3, 0.6, 6.3, TRIM, 0, true);
     b.column(0, 32.1, 0, 3.9, 0, 5.4, 4, '#a8593a', 0, Math.PI / 4);
     for (const s of [-1, 1]) for (const t of [-1, 1]) b.column(s * 2.7, 32.1, t * 2.7, 0.5, 0, 1.9, 4, light, 0, Math.PI / 4);
-    b.gem(0, 37.7, 0, 0.3, '#f2c14e');
+    decorateTower(b);
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2;
       b.at(Math.sin(a) * 2.7, 0, Math.cos(a) * 2.7, a, () => {
@@ -563,6 +550,7 @@ function cathedral() {
   addSolid(CATHEDRAL.x, CATHEDRAL.z, CATHEDRAL.turn, 10.2, 15.5);
   addSolid(nx, nz, CATHEDRAL.turn, 12.6, 5.6);
   addSolid(tx, tz, CATHEDRAL.turn, 2.8, 2.8);
+  for (const [u, v] of BUTTRESSES) addPost(...fromFrame(CATHEDRAL, u, v), 0.5);
   addLamp(CATHEDRAL.x, y, CATHEDRAL.z, { power: 0.62, reach: 44, tall: 30, halo: 0 });
 }
 // Slender brick watch tower among the upper houses.

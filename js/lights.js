@@ -97,6 +97,8 @@ export function makeMaterial(options = {}) {
         }
         if (vGlow > 1.5) {
           totalEmissiveRadiance += vec3(1.0, 0.68, 0.32) * 1.8 * uNight;
+        } else if (vGlow > 1.0) {
+          totalEmissiveRadiance += diffuseColor.rgb * 0.7 * uNight;
         } else if (vGlow > 0.0) {
           float lit = smoothstep(vGlow, vGlow + 0.03, uWindows);
           vec3 tint = mix(vec3(1.0, 0.46, 0.11), vec3(1.0, 0.68, 0.28), fract(vGlow * 37.0));
