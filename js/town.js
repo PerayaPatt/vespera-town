@@ -488,7 +488,7 @@ function looseHouses() {
 
 // ---------- Landmarks ----------
 function cathedral() {
-  const { y } = SQUARES[1], wall = '#f6ead6', brick = 3, slate = '#8d9091', lead = '#7fa3a0';
+  const { y } = SQUARES[1], wall = '#f6ead6', brick = 3, clay = '#a8593a', lead = '#7fa3a0';
   b.at(CATHEDRAL.x, y, CATHEDRAL.z, CATHEDRAL.turn, () => {
     // Steps, side aisles and nave in front, then the crossing: a square tower with three equal arms that carries the dome.
     b.box(0, 0, 1, 23, 0.3, 36, '#e2d5b8');
@@ -502,8 +502,8 @@ function cathedral() {
     const slope = (x0, y0, x1, y1, z0, z1) => {
       const strips = Math.round((z1 - z0) / 1.26);
       used += strips;
-      if (x0 < x1) tiles([x0, y0, z0], [x0, y0, z1], [x1, y1, z1], [x1, y1, z0], slate, strips);
-      else tiles([x0, y0, z1], [x0, y0, z0], [x1, y1, z0], [x1, y1, z1], slate, strips);
+      if (x0 < x1) tiles([x0, y0, z0], [x0, y0, z1], [x1, y1, z1], [x1, y1, z0], clay, strips);
+      else tiles([x0, y0, z1], [x0, y0, z0], [x1, y1, z0], [x1, y1, z1], clay, strips);
     };
     for (const s of [-1, 1]) {
       slope(s * 10.4, 7.4, s * 5.4, 9.6, -8, 15.2);
@@ -548,7 +548,7 @@ function cathedral() {
   b.at(tx, y, tz, CATHEDRAL.turn, () => {
     b.box(0, 0, 0, 5.4, 31.5, 5.4, wall, brick);
     b.box(0, 31.5, 0, 6.3, 0.6, 6.3, TRIM, 0, true);
-    b.column(0, 32.1, 0, 3.9, 0, 5.4, 4, slate, 0, Math.PI / 4);
+    b.column(0, 32.1, 0, 3.9, 0, 5.4, 4, clay, 0, Math.PI / 4);
     for (const s of [-1, 1]) for (const t of [-1, 1]) b.column(s * 2.7, 32.1, t * 2.7, 0.5, 0, 1.9, 4, wall, 0, Math.PI / 4);
     decorateTower(b);
     for (let i = 0; i < 4; i++) {
