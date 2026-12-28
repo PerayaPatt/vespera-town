@@ -114,9 +114,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 @container (max-width:1190px){#pins span{padding:1px 7px;font-size:12px;line-height:18px;top:-10px;margin-left:5px}#pins .left span{padding:1px 7px;margin-right:5px}#pins button::before{left:-5px;top:-5px;width:10px;height:10px;border-width:2px}}
 /* On a small map some names move, so none covers another. */
 @container (max-width:900px){
-  #pins .stairs span,#pins .lighthouse span{left:auto;right:4px;margin:0 5px 0 0}
+  #pins .lighthouse span{left:auto;right:4px;margin:0 5px 0 0}
   #pins .lookout span{left:4px;right:auto;margin:0 0 0 5px}
-  #pins .stairs span{top:6px}
   #pins .harbour span,#pins .beach span{top:-19px}
   #map h2{left:auto;right:3%;font-size:20px;text-align:right}
   #map h2 small{font-size:12px}
@@ -125,7 +124,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
   #pins span,#pins .left span{padding:0 6px}
   #pins span{font-size:11px;line-height:16px;top:-8px}
   #pins .lighthouse span{top:-6px}
-  #pins .stairs span{top:7px}
   #map h2{bottom:1%;font-size:18px}
   #map h2 small{font-size:11px}
 }
@@ -174,7 +172,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <div id="places" hidden>
   <button type="button" data-place="pier">The pier</button>
   <button type="button" data-place="harbour">Waterfront cafés</button>
-  <button type="button" data-place="stairs">The great stair</button>
+  <button type="button" data-place="breakwater">The breakwater</button>
   <button type="button" data-place="square">Cathedral square</button>
   <button type="button" data-place="lookout">Hilltop lookout</button>
   <button type="button" data-place="lighthouse">The lighthouse</button>

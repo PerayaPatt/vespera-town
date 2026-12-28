@@ -1,7 +1,7 @@
 // Puts the world together, moves the visitor, and runs the controls.
 import * as THREE from 'three';
 import { clamp, lerp } from './util.js';
-import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, NORTH, LANES, laneAt, fromFrame, walkHeight, isBlocked, hitsPost } from './layout.js';
+import { TOWN, PIER, VIEWPOINT, LIGHTHOUSE, HAMLET, SUMMIT, NORTH, fromFrame, walkHeight, isBlocked, hitsPost } from './layout.js';
 import { uniforms, bakeLights, makeMaterial, makeHalos } from './lights.js';
 import { buildTown, buildTrail } from './town.js';
 import { buildTerrain, buildPlants, buildBoats, buildBirds } from './nature.js';
@@ -46,12 +46,11 @@ const sky = buildSky(scene, touch);
 // ---------- Places ----------
 const facing = (x, z, tx, tz) => Math.atan2(x - tx, z - tz);
 const [pierX, pierZ] = fromFrame(PIER, 0, PIER.to - 2);
-const grand = laneAt(LANES.find((p) => p.name === 'grand'), 15);
 const lookD = Math.hypot(TOWN.x - VIEWPOINT.x, TOWN.z - VIEWPOINT.z), lookX = (TOWN.x - VIEWPOINT.x) / lookD, lookZ = (TOWN.z - VIEWPOINT.z) / lookD;
 export const PLACES = {
   pier: { x: pierX, z: pierZ, yaw: facing(pierX, pierZ, -14, -60), pitch: 0.12 },
   harbour: { x: 23.5, z: -43.5, yaw: facing(23.5, -43.5, -30, -56), pitch: 0.12 },
-  stairs: { x: grand.x, z: grand.z, yaw: Math.atan2(-grand.tx, -grand.tz), pitch: 0.2 },
+  breakwater: { x: -45, z: 17, yaw: facing(-45, 17, -30, 44), pitch: -0.08 },
   square: { x: -46.5, z: -52, yaw: facing(-46.5, -52, -63, -75), pitch: 0.3 },
   lookout: { x: VIEWPOINT.x + lookX * 6.6, z: VIEWPOINT.z + lookZ * 6.6, yaw: facing(VIEWPOINT.x, VIEWPOINT.z, TOWN.x, TOWN.z - 4), pitch: -0.12 },
   lighthouse: { x: LIGHTHOUSE.x + 2, z: LIGHTHOUSE.z - 12, yaw: facing(LIGHTHOUSE.x, LIGHTHOUSE.z, TOWN.x - 30, TOWN.z), pitch: 0 },

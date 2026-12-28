@@ -7,7 +7,7 @@ const LAND = { x: -500, z: -510, w: 925, d: 610 };      // metres covered by the
 const FULL = { x: -430, z: -430, w: 840, d: 505 };      // the part shown in the popup; #map in index.html has the same shape
 const SCALE = 2.2;                                      // pixels per metre
 const NEAR = 130;                                       // metres across the small map
-const LEFT = ['square', 'lookout', 'hamlet', 'summit']; // names that stand left of their pin
+const LEFT = ['breakwater', 'square', 'lookout', 'hamlet', 'summit']; // names that stand left of their pin
 
 const $ = (id) => document.getElementById(id);
 
