@@ -5,7 +5,9 @@ import { Builder, makeRandom, clamp, lerp, smoothstep } from './util.js';
 import { SQUARES, LANES, PIER, squareAt, nearLanes, fromFrame, polygonDepth, laneAt, terrainHeight, pointHeight, sandAt, isBlocked, hitsPost } from './layout.js';
 
 const R = makeRandom(11), TAU = Math.PI * 2;
-const FLOCKS = { quay: 6, cathedral: 3, well: 1, terrace: 1, fig: 1 };   // how many flocks each square gets
+const FLOCKS = { quay: 3, cathedral: 2, well: 1, terrace: 1, fig: 0 };   // how many flocks each square gets
+// How many birds there are at one place. Most are alone or two; now and then there is a crowd.
+const CROWD = [1, 1, 2, 3, 5, 9], FEW = [1, 1, 1, 1, 2, 2, 4];
 
 // ---------- Shapes ----------
 // A bird is about 1.4 long, looks along +z and stands on y = 0. A wing reaches from 0 along +x.
@@ -58,12 +60,12 @@ function findFlocks(plants, small) {
     ...o, reach, height: height * R.range(0.85, 1.2), radius: radius * R.range(0.65, 1.2), size: KINDS[o.kind].size * R.range(0.9, 1.1), yaw: R.range(0, TAU),
     spin: R.chance(0.5) ? 1 : -1, angle: 0, up: 0, start: 0, until: 0, next: R.range(0, 5), phase: R.range(0, TAU),
   })));
-  // Some birds on the ground around one point. They hop about there.
-  const ground = (kinds, count, x, z, wide, steep, ...flight) => {
-    const birds = [], y = pointHeight(x, z);
-    for (let i = 0; i < count * 6 && birds.length < count; i++) {
-      const bx = x + R.range(-wide, wide), bz = z + R.range(-wide, wide);
-      if (free(bx, bz, y, steep) && birds.every((o) => Math.hypot(o.x - bx, o.z - bz) > 0.4)) birds.push({ kind: R.pick(kinds), x: bx, y: pointHeight(bx, bz), z: bz, hops: steep });
+  // Some birds on the ground around one point: a few close together, others further off. They hop about there.
+  const ground = (kinds, counts, x, z, wide, steep, ...flight) => {
+    const birds = [], y = pointHeight(x, z), count = Math.ceil(R.pick(counts) * share), spread = wide * R.range(0.5, 1.3) * Math.sqrt(count);
+    for (let i = 0; i < count * 8 && birds.length < count; i++) {
+      const turn = R.range(0, TAU), far = spread * R.next() ** 1.6, bx = x + Math.sin(turn) * far, bz = z + Math.cos(turn) * far;
+      if (free(bx, bz, y, steep) && birds.every((o) => Math.hypot(o.x - bx, o.z - bz) > 0.28)) birds.push({ kind: R.pick(kinds), x: bx, y: pointHeight(bx, bz), z: bz, hops: steep });
     }
     add(birds, 5, ...flight);
   };
@@ -74,22 +76,22 @@ function findFlocks(plants, small) {
     const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
     for (let n = 0, tries = 0; n < FLOCKS[name] && tries < 400; tries++) {
       const x = R.range(Math.min(...xs), Math.max(...xs)), z = R.range(Math.min(...zs), Math.max(...zs));
-      if (polygonDepth(outline, x, z) < 2.5 || isBlocked(x, z, name === 'cathedral' ? 5 : 1.2) || !apart(x, z, 11)) continue;
-      ground(['sparrow'], R.int(4, 7) * share, x, z, 1.8, 0.1, name === 'well' ? 25 : 18, 7);
+      if (polygonDepth(outline, x, z) < 2.5 || isBlocked(x, z, name === 'cathedral' ? 11 : 1.2) || !apart(x, z, 9)) continue;
+      ground(['sparrow'], CROWD, x, z, 1.4, 0.1, ['well', 'cathedral'].includes(name) ? 25 : 18, 7);
       n++;
     }
   }
-  for (const path of LANES) if (!path.trail && !path.country) for (let s = 10; s < path.length - 6; s += 17) {
+  for (const path of LANES) if (!path.trail && !path.country) for (let s = R.range(6, 50); s < path.length - 6; s += R.range(6, 45)) {
     const { x, z, tx, tz } = laneAt(path, s), rise = pointHeight(x + tx, z + tz) - pointHeight(x - tx, z - tz);
-    if (Math.abs(rise) < 0.12 && apart(x, z, 14)) ground(['sparrow', 'sparrow', 'tit'], R.int(2, 3), x, z, 1, 0.15, 18, 6);
+    if (Math.abs(rise) < 0.12 && apart(x, z, 8)) ground(['sparrow', 'sparrow', 'tit'], FEW, x, z, 1, 0.15, 18, 6);
   }
   // Forest: on the mountain trail and the path to the beach, and on top of the trees along it.
   const trail = [];
   for (const path of LANES) if (path.trail) {
     for (let s = 0; s < path.length; s += 5) trail.push(laneAt(path, s));
-    for (let s = 16; s < path.length - 8; s += R.range(20, 34)) {
-      const { x, z } = laneAt(path, s);
-      ground(['robin', 'tit'], R.int(2, 3), x, z, 1.1, 0.5, isBlocked(x, z, 14) ? 18 : 12, 6);      // higher where a house is near
+    for (let s = R.range(10, 60); s < path.length - 8; s += R.range(12, 110)) {
+      const p = laneAt(path, s), aside = R.range(-3, 3), x = p.x - p.tz * aside, z = p.z + p.tx * aside;      // on the path or in the grass
+      ground([R.pick(['robin', 'tit'])], FEW, x, z, 1.2, 0.5, isBlocked(x, z, 14) ? 18 : 12, 6);      // higher where a house is near
     }
   }
   const place = new THREE.Matrix4(), tops = { fir: 6.27, cypress: 7.56 };
@@ -98,25 +100,25 @@ function findFlocks(plants, small) {
     for (let i = 0; i < trees.count; i++) {
       trees.getMatrixAt(i, place);
       const e = place.elements, x = e[12], z = e[14];
-      if (trail.some((p) => Math.hypot(p.x - x, p.z - z) < 13) && R.chance(0.2 * share)) add([{ kind: R.pick(['robin', 'tit']), x, y: e[13] + tops[kind] * e[5], z }], 8, 5, 6);
+      if (trail.some((p) => Math.hypot(p.x - x, p.z - z) < 13) && R.chance(0.1 * share)) add([{ kind: R.pick(['robin', 'tit']), x, y: e[13] + tops[kind] * e[5], z }], 8, 5, 6);
     }
   }
   // Gulls: on the posts of the pier, on the breakwater, on the edge of the quay and on the wet sand.
   for (let r = PIER.from + 4; r < PIER.to + 1; r += 4.2) for (const s of [-1, 1]) {
     const [x, z] = fromFrame(PIER, s * PIER.half, r);
-    if (R.chance(0.4)) add([{ kind: 'gull', x, y: 3.3, z }], 5, r < 12 ? 18 : 9, 10);
+    if (R.chance(0.22)) add([{ kind: 'gull', x, y: 3.3, z }], 5, r < 12 ? 18 : 9, 10);
   }
-  const gulls = (flockCount, count, height, x0, x1, z0, z1, fits) => {
+  const gulls = (flockCount, counts, height, x0, x1, z0, z1, fits) => {
     for (let n = 0, tries = 0; n < flockCount && tries < 900; tries++) {
       const x = R.range(x0, x1), z = R.range(z0, z1);
-      if (!fits(x, z, pointHeight(x, z)) || !apart(x, z, 9)) continue;
-      ground(['gull'], R.int(1, count), x, z, 2.2, 0.25, height, 10);
+      if (!fits(x, z, pointHeight(x, z)) || !apart(x, z, 7)) continue;
+      ground(['gull'], counts, x, z, 1.9, 0.25, height, 10);
       n++;
     }
   };
-  gulls(4, 2, 9, -48, 2, 24, 48, (x, z, y) => y > 1.2 && terrainHeight(x, z) < 0);
-  gulls(4, 1, 21, -41, 64, -45, 12, (x, z) => { const d = polygonDepth(SQUARES[0].outline, x, z); return d > 0.5 && d < 1 && terrainHeight(x, z) < 2 && free(x, z, 2.4, 0.1); });
-  gulls(4, 4, 9, -365, -205, -100, -40, (x, z, y) => y > 0.55 && y < 0.95 && sandAt(x, z) > 0.9);
+  gulls(3, [1, 1, 2], 9, -48, 2, 24, 48, (x, z, y) => y > 1.2 && terrainHeight(x, z) < 0);
+  gulls(2, [1], 21, -41, 64, -45, 12, (x, z) => { const d = polygonDepth(SQUARES[0].outline, x, z); return d > 0.5 && d < 1 && terrainHeight(x, z) < 2 && free(x, z, 2.4, 0.1); });
+  gulls(4, [1, 1, 2, 3, 5], 9, -365, -205, -100, -40, (x, z, y) => y > 0.55 && y < 0.95 && sandAt(x, z) > 0.9);
   return flocks;
 }
 

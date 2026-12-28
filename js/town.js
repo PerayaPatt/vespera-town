@@ -226,9 +226,9 @@ function windowFront(x, y, w, h, shutter) {
     for (let i = 0; i < 4; i++) b.gem(x - w / 2 + (i + 0.4) * (w / 3.4), y + 0.17, 0.28 + R.range(-0.05, 0.08), 0.15, i % 2 ? '#5d934f' : c);
   }
 }
-function windowPlain(x, y, w, h) {
+function windowPlain(x, y, w, h, glow) {
   b.panel(x, y - 0.1, 0.02, w + 0.24, h + 0.2, TRIM);
-  b.panel(x, y, 0.04, w, h, GLASS, windowGlow());
+  b.panel(x, y, 0.04, w, h, GLASS, glow);
 }
 // Door or shop opening with a rounded top.
 function archway(x, w, h, fill, glow = 0) {
@@ -299,6 +299,11 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
   const wall = rgb(R.pick(WALLS)).map((v, i) => lerp(v, CREAM[i], 0.2) * R.range(0.93, 1.04)), H = 2.95, top = floors * H + 0.25;
   const shutter = R.chance(0.86) ? R.pick(SHUTTERS) : null;
   const cols = Math.max(2, Math.floor((w - 0.5) / 2.05)), step = w / cols;
+  // How far a window moves up to stay clear of a street or stairs right outside. u is its place along that side.
+  const lift = (side, u, sill) => {
+    const ground = [-0.5, 0, 0.5].flatMap((k) => [0.3, 0.8].map((out) => walkHeight(...fromFrame({ x, z, turn }, ...fromFrame(side, u + k, out)))));
+    return Math.max(0, Math.max(...ground) - y + 0.45 - sill);
+  };
   b.at(x, y, z, turn, () => {
     b.box(0, -foot, -d / 2, w, top + foot, d, wall);
     const cellar = foot > 3.6;                // painted storey below street level, on steep ground
@@ -312,7 +317,7 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
       const cx = -w / 2 + (i + 0.5) * step;
       if (i === door) archway(cx, 1.15, 1.95, R.pick(['#5a3b28', '#3e5a4e', '#7a3b2c', '#33505c']));
       else if (shop) shopFront(cx, Math.min(1.6, step - 0.5));
-      else windowFront(cx, 1.05, 0.8, 1.2, null);
+      else windowFront(cx, 1.05 + Math.min(1.1, lift({ x: 0, z: 0, turn: 0 }, cx, 1.05)), 0.8, 1.2, null);
       for (let f = 1; f < floors; f++) {
         windowFront(cx, f * H + 0.85, 0.85, 1.4, shutter);
         if (R.chance(0.09)) {                 // balcony
@@ -339,7 +344,10 @@ function drawHouse(x, y, z, turn, w, d, floors, { shop = false, roofKind, foot =
     for (const [sx, sz, a, len] of sides) {
       b.at(sx, 0, sz, a, () => {
         const n = Math.max(1, Math.floor(len / 3.2));
-        for (let f = foot > 3.6 ? -1 : 1; f < floors; f++) for (let i = 0; f && i < n; i++) windowPlain(-len / 2 + (i + 0.5) * (len / n), f * H + 0.9, 0.75, 1.25);
+        for (let f = foot > 3.6 ? -1 : 1; f < floors; f++) for (let i = 0; f && i < n; i++) {
+          const u = -len / 2 + (i + 0.5) * (len / n), sill = f * H + 0.9, up = lift({ x: sx, z: sz, turn: a }, u, sill), glow = windowGlow();
+          if (up < (f < floors - 1 ? 1.2 : 0.55)) windowPlain(u, sill + up, 0.75, 1.25, glow);      // no room: no window
+        }
       });
     }
     // Lantern beside the door.
