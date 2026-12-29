@@ -1,5 +1,6 @@
 // The town seen from outside.
-// Mouse: drag to turn it, drag with the right button or press WASD to move over it, scroll to zoom.
+// Mouse: drag or press WASD to move over it, drag with the middle button to turn it, scroll to zoom.
+// Touchpad: two fingers turn it, pinch to zoom.
 // Touch: one finger moves over it, two fingers turn it and zoom.
 // When nobody touches anything for a while, it glides back to the first view.
 import * as THREE from 'three';
@@ -93,16 +94,39 @@ export function buildOrbit(camera, view, buildings, plants, calm, active) {
   // Any input anywhere on the page counts as interest.
   for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input']) addEventListener(type, () => { touched = performance.now(); }, { passive: true });
 
+  // Over roofs and hills the camera is lifted: go on from the height that is seen, so turning works at once.
+  const level = () => { goal.tilt = Math.max(goal.tilt, poseOf(camera.position, pose).tilt); };
+
+  // Two fingers on a touchpad arrive as wheel events as well, in small uneven steps, and a pinch has ctrlKey set.
+  // A mouse wheel goes in notches of 120, which some browsers divide by the scale of the screen.
+  const notched = (e) => e.deltaMode || [1, devicePixelRatio].some((k) => {
+    const n = (e.wheelDelta * k) / 120;
+    return Math.abs(n) > 0.9 && Math.abs(n - Math.round(n)) < 0.03;
+  });
+  let padUntil = 0;
   view.addEventListener('wheel', (e) => {
     if (!active()) return;
     if (mode !== 'free') grab();
-    aim(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : e.ctrlKey ? 8 : 1), -150, 150) * 0.0014));
+    const pad = e.timeStamp < padUntil;
+    if (e.ctrlKey || (notched(e) && !pad)) return aim(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : e.ctrlKey ? 8 : 1), -150, 150) * 0.0014));
+    if (!pad) level();
+    padUntil = e.timeStamp + 200;
+    aim(e.deltaX * 0.003, -e.deltaY * 0.0025, 1);
   }, { passive: true });
+  // Safari has its own events for a pinch on a touchpad. Fingers on a screen are handled below.
+  let pinch = 1;
+  for (const type of ['gesturestart', 'gesturechange']) view.addEventListener(type, (e) => {
+    e.preventDefault();
+    if (type === 'gesturechange' && active() && !fingers.size) {
+      if (mode !== 'free') grab();
+      aim(0, 0, pinch / e.scale);
+    }
+    pinch = e.scale;
+  });
   view.addEventListener('pointerdown', (e) => {
     if (!active()) return;
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, slides: e.button === 2 || e.pointerType === 'touch' });
-    // Over roofs and hills the camera is lifted: go on from the height that is seen, so a drag works at once.
-    if (mode === 'free') goal.tilt = Math.max(goal.tilt, poseOf(camera.position, pose).tilt);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, turns: e.button === 1 });
+    if (mode === 'free') level();
     try { view.setPointerCapture(e.pointerId); } catch { /* optional */ }
   });
   // How far apart two fingers are, and the direction from one to the other.
@@ -124,12 +148,13 @@ export function buildOrbit(camera, view, buildings, plants, calm, active) {
       const now = pair(), twist = now.angle - before.angle;
       return aim(Math.atan2(Math.sin(twist), Math.cos(twist)) - (dx * 0.005) / count, (dy * 0.004) / count, before.wide / now.wide);
     }
-    if (!f.slides) return aim(-dx * 0.005, dy * 0.004, 1);
+    if (f.turns) return aim(-dx * 0.005, dy * 0.004, 1);
     // The ground follows the hand.
     const metres = (2 * pose.far * Math.tan((camera.fov * Math.PI) / 360)) / view.clientHeight;
     slide(-dx * metres, (dy * metres) / Math.max(0.35, Math.sin(pose.tilt)));
   });
   view.addEventListener('contextmenu', (e) => { if (active()) e.preventDefault(); });
+  view.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });       // no automatic scrolling
   for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, (e) => fingers.delete(e.pointerId));
 
   return {
